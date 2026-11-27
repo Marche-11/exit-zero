@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pgrep -f matches the shell that called it · Exit Zero</title>
+<meta name="description" content="A liveness check written as `if pgrep -f PATTERN; then` reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.">
+<link rel="canonical" href="https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="pgrep -f matches the shell that called it · Exit Zero">
+<meta property="og:description" content="A liveness check written as `if pgrep -f PATTERN; then` reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.">
+<meta property="og:url" content="https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="icon" href="data:,">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "pgrep -f matches the shell that called it", "description": "A liveness check written as `if pgrep -f PATTERN; then` reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.", "datePublished": "2026-11-27", "dateModified": "2026-11-27", "author": {"@type": "Person", "name": "marche11"}, "publisher": {"@type": "Organization", "name": "Exit Zero"}, "mainEntityOfPage": "https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html"}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura">
+<h1>pgrep -f matches the shell that called it</h1>
+<p class="resumen">A liveness check written as `if pgrep -f PATTERN; then` reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.</p>
+<p class="meta">Measured 2026-11-27 &middot; by marche11</p>
+<h2>The symptom</h2>
+<p>A long-running job had died. The liveness check kept reporting it as running, for 65 minutes, with no error and no warning.</p>
+<p>The check was the obvious one:</p>
+<pre><code>if pgrep -f "FuzzMergeSpecs" &gt; /dev/null; then
+  echo "still running"
+else
+  echo "finished"
+fi</code></pre>
+<p>It always took the first branch. Not because the job was alive, but because <strong><code>pgrep</code> was matching the shell that was running the check.</strong></p>
+<h2>Why you will not catch this at your prompt</h2>
+<p>This is the part that makes the bug survive review. Run <code>pgrep</code> by itself and it behaves perfectly:</p>
+<pre><code>$ bash -c 'pgrep -af PATRON_INEXISTENTE_XYZ123'
+$ echo $?
+1</code></pre>
+<p>Exit 1, no match, correct. Nothing matched a pattern that no process has.</p>
+<p>Now run the exact same pattern inside an <code>if</code>, which is the only way anyone ever actually uses it:</p>
+<pre><code>$ bash -c 'if pgrep -af PATRON_INEXISTENTE_XYZ123; then echo "-&gt; reports RUNNING"; fi'
+2112 bash -c if pgrep -af PATRON_INEXISTENTE_XYZ123; then echo "-&gt; reports RUNNING"; fi
+-&gt; reports RUNNING</code></pre>
+<p>It matched. And look at *what* it matched: PID 2112, which is the shell executing the check. There is no process named <code>PATRON_INEXISTENTE_XYZ123</code> on the machine, and the check still said RUNNING.</p>
+<div class="caja"><p><strong>The test that would catch this gives the opposite answer from the code that contains it.</strong> Verifying the command at an interactive prompt is not verifying the check.</p></div>
+<h2>The mechanism</h2>
+<p><code>pgrep</code> excludes its own PID from results. That part works and is documented.</p>
+<p>What it does not exclude is <strong>any other process whose command line contains the pattern</strong> — including its own parent shell, which is holding the pattern because the pattern is part of the command it was asked to run. <code>-f</code> matches against the full command line, so the watcher becomes a match for itself.</p>
+<p>Whether that parent survives long enough to be matched depends on something most people never think about: whether the shell can replace itself with <code>pgrep</code> via <code>exec</code>.</p>
+<table><thead><tr><th>form</th><th>shell survives?</th><th>result</th></tr></thead><tbody><tr><td><code>bash -c 'pgrep -af P'</code></td><td>no, bash execs itself away</td><td>correct, exit 1</td></tr><tr><td><code>bash -c 'if pgrep -af P; then ...; fi'</code></td><td><strong>yes</strong></td><td><strong>false match</strong></td></tr><tr><td><code>bash -c 'pgrep -af P | cat'</code></td><td><strong>yes</strong></td><td><strong>false match</strong></td></tr><tr><td><code>sh -c 'true; pgrep -af P'</code></td><td><strong>yes</strong></td><td><strong>false match</strong></td></tr></tbody></table>
+<p>Measured output for the pipeline and <code>sh</code> cases:</p>
+<pre><code>$ bash -c 'pgrep -af PATRON_INEXISTENTE_XYZ123 | cat'
+1904 bash -c pgrep -af PATRON_INEXISTENTE_XYZ123 | cat
+
+$ sh -c 'true; pgrep -af PATRON_INEXISTENTE_XYZ123'
+1907 sh -c true; pgrep -af PATRON_INEXISTENTE_XYZ123</code></pre>
+<p>When <code>pgrep</code> is the single, last, simple command, bash <code>exec</code>s into it and the shell process is gone before <code>pgrep</code> scans. Put it in a condition, a pipeline, or run it under <code>dash</code>/<code>sh</code>, and the shell stays alive with the pattern sitting in its <code>/proc/PID/cmdline</code> — so <code>pgrep</code> finds it.</p>
+<p><strong>The form that is safe is the form nobody writes. The form that breaks is the form everybody writes.</strong></p>
+<h2>How to see it immediately</h2>
+<p>Add <code>-a</code>. Without it <code>pgrep</code> prints only PIDs and you learn nothing; with it you see the matched command line and the problem is obvious at a glance:</p>
+<pre><code>pgrep -af "YOUR_PATTERN"</code></pre>
+<p>If the line it prints is your own script, your own <code>if</code>, or your own <code>ssh</code> command, that is the bug.</p>
+<h2>Three fixes, each with a positive control</h2>
+<p>A fix that reports "dead" is worthless unless it also reports "alive" when the process really is alive. Each of these was checked in both directions against a real <code>sleep 400</code>.</p>
+<h3>Use a PID file and <code>kill -0</code>. No patterns at all.</h3>
+<p>The only option with no string matching anywhere, so there is nothing for the watcher to match against.</p>
+<pre><code>sleep 400 &amp;
+echo $! &gt; /tmp/pid
+
+if kill -0 "$(cat /tmp/pid)" 2&gt;/dev/null; then
+  echo "alive"
+else
+  echo "dead"
+fi</code></pre>
+<p>Measured: <code>alive</code> while running, <code>dead</code> one second after <code>kill</code>. Correct in both states.</p>
+<h3>The bracket trick, same as with <code>grep</code></h3>
+<p><code>pgrep</code> takes an extended regular expression, so <code>[P]ATTERN</code> matches the literal text <code>PATTERN</code> in the target, while the watcher's own command line contains <code>[P]ATTERN</code>, which that regex does not match.</p>
+<pre><code>if pgrep -af "[s]leep 400"; then echo alive; else echo dead; fi</code></pre>
+<p>Measured both ways:</p>
+<pre><code>pattern that matches nothing   -&gt; dead      (correct)
+real "sleep 400" running       -&gt; 2118 sleep 400   (correct)</code></pre>
+<h3>Build the pattern from variables</h3>
+<p>The shell's own command line then holds <code>$A$B</code>, not the expanded text, so there is nothing in it for <code>pgrep</code> to match.</p>
+<pre><code>A=sleep; B=" 400"
+if pgrep -af "$A$B"; then echo alive; else echo dead; fi</code></pre>
+<p>Measured: <code>dead</code> for the nonexistent pattern, <code>2118 sleep 400</code> for the real process. Correct in both directions.</p>
+<h2>What this is really about</h2>
+<p>The bug is not in <code>pgrep</code>. <code>pgrep</code> answered the question it was asked: *is there a process whose command line contains this text?* There was — the one doing the asking.</p>
+<p>The lesson generalises past this one tool. <strong>To find out whether a process is alive, inspect its artefact, not a pattern that can match the thing doing the inspecting.</strong> A log file's modification time, the size of its output, a PID written down when it started: all of these are properties of the job. A command-line pattern is a property of whoever is looking.</p>
+<p>Crossing three independent signals is what finally caught it here: the log's <code>mtime</code>, the real binary by PID, and whether the output file grew at all over 30 seconds. Any one of them alone would have been believed.</p>
+<h2>Measured on</h2>
+<p>Linux 6.8.0-1070-azure, <code>pgrep</code> from procps-ng 4.0.4, GNU bash and dash. Every command block above is real output from that machine, including the PIDs.</p>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
+</div></footer>
+</body>
+</html>

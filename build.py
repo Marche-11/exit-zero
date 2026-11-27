@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Generador del sitio. Solo biblioteca estandar: no instala nada.
+
+  python build.py           genera ./publico
+  python build.py --servir  genera y sirve en http://localhost:8000
+"""
+from __future__ import annotations
+
+import html
+import io
+import json
+import os
+import re
+import shutil
+import sys
+from datetime import date
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+CONTENIDO = os.path.join(AQUI, "contenido")
+PLANTILLA = os.path.join(AQUI, "plantilla")
+SALIDA = os.path.join(AQUI, "docs")   # GitHub Pages sirve desde /docs
+CONFIG = os.path.join(AQUI, "config.json")
+
+CERCA = chr(96)          # backtick, sin escribirlo literal en el fuente
+VALLA = CERCA * 3
+
+
+def en_linea(t: str) -> str:
+    """Formato dentro de una linea. Escapa primero, nunca confia en la entrada."""
+    t = html.escape(t, quote=False)
+    t = re.sub(CERCA + r"([^" + CERCA + r"]+)" + CERCA, r"<code>\1</code>", t)
+    t = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", t)
+    t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)",
+               r'<a href="\2" rel="noopener">\1</a>', t)
+    return t
+
+
+def a_html(md: str) -> str:
+    fuera: list[str] = []
+    lineas = md.split("\n")
+    i = 0
+    while i < len(lineas):
+        ln = lineas[i]
+
+        # bloque de codigo
+        if ln.startswith(VALLA):
+            i += 1
+            buf = []
+            while i < len(lineas) and not lineas[i].startswith(VALLA):
+                buf.append(lineas[i])
+                i += 1
+            i += 1
+            fuera.append("<pre><code>%s</code></pre>"
+                         % html.escape("\n".join(buf), quote=False))
+            continue
+
+        # caja destacada
+        if ln.startswith(":::"):
+            i += 1
+            buf = []
+            while i < len(lineas) and not lineas[i].startswith(":::"):
+                buf.append(lineas[i])
+                i += 1
+            i += 1
+            fuera.append('<div class="caja">%s</div>' % a_html("\n".join(buf)))
+            continue
+
+        # tabla
+        if ln.startswith("|"):
+            filas = []
+            while i < len(lineas) and lineas[i].startswith("|"):
+                # parte solo en | que no esten escapados como \|
+                bruto = re.split(r"(?<!\\)\|", lineas[i].strip())
+                if bruto and bruto[0] == "":
+                    bruto = bruto[1:]
+                if bruto and bruto[-1] == "":
+                    bruto = bruto[:-1]
+                filas.append([c.strip().replace("\\|", "|") for c in bruto])
+                i += 1
+            if len(filas) >= 2 and set("-: ") >= set("".join(filas[1])):
+                enc, cuerpo = filas[0], filas[2:]
+            else:
+                enc, cuerpo = filas[0], filas[1:]
+            t = ["<table><thead><tr>"]
+            t += ["<th>%s</th>" % en_linea(c) for c in enc]
+            t.append("</tr></thead><tbody>")
+            for f in cuerpo:
+                t.append("<tr>" + "".join("<td>%s</td>" % en_linea(c)
+                                          for c in f) + "</tr>")
+            t.append("</tbody></table>")
+            fuera.append("".join(t))
+            continue
+
+        # cita
+        if ln.startswith("> "):
+            buf = []
+            while i < len(lineas) and lineas[i].startswith("> "):
+                buf.append(lineas[i][2:])
+                i += 1
+            fuera.append("<blockquote><p>%s</p></blockquote>"
+                         % en_linea(" ".join(buf)))
+            continue
+
+        # lista
+        if re.match(r"^[-*] ", ln) or re.match(r"^\d+\. ", ln):
+            ordenada = bool(re.match(r"^\d+\. ", ln))
+            etiqueta = "ol" if ordenada else "ul"
+            patron = r"^\d+\. " if ordenada else r"^[-*] "
+            buf = []
+            while i < len(lineas) and re.match(patron, lineas[i]):
+                buf.append(re.sub(patron, "", lineas[i]))
+                i += 1
+            fuera.append("<%s>%s</%s>" % (
+                etiqueta,
+                "".join("<li>%s</li>" % en_linea(x) for x in buf),
+                etiqueta))
+            continue
+
+        # titulos
+        m = re.match(r"^(#{2,4}) (.+)$", ln)
+        if m:
+            n = len(m.group(1))
+            fuera.append("<h%d>%s</h%d>" % (n, en_linea(m.group(2)), n))
+            i += 1
+            continue
+
+        # parrafo
+        if ln.strip():
+            buf = []
+            corte = r"^(#{2,4} |" + VALLA + r"|\||> |[-*] |\d+\. |:::)"
+            while (i < len(lineas) and lineas[i].strip()
+                   and not re.match(corte, lineas[i])):
+                buf.append(lineas[i].strip())
+                i += 1
+            fuera.append("<p>%s</p>" % en_linea(" ".join(buf)))
+            continue
+
+        i += 1
+    return "\n".join(fuera)
+
+
+def leer(ruta: str) -> "tuple[dict, str]":
+    """Separa la cabecera 'clave: valor' del cuerpo."""
+    txt = io.open(ruta, encoding="utf-8").read()
+    meta: dict = {}
+    if txt.startswith("---"):
+        _, cab, cuerpo = txt.split("---", 2)
+        for ln in cab.strip().split("\n"):
+            if ":" in ln:
+                k, v = ln.split(":", 1)
+                meta[k.strip()] = v.strip()
+        return meta, cuerpo.strip()
+    return meta, txt.strip()
+
+
+def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
+           cuerpo: str, fecha: str = "", actualizado: str = "",
+           es_articulo: bool = True) -> str:
+    base = cfg["url"].rstrip("/")
+    canonica = base + "/" if ruta == "index.html" else base + "/" + ruta
+
+    anuncios = ""
+    if cfg.get("adsense_cliente"):
+        anuncios = (
+            '<script async src="https://pagead2.googlesyndication.com/pagead/js/'
+            'adsbygoogle.js?client=%s" crossorigin="anonymous"></script>'
+            % html.escape(cfg["adsense_cliente"], quote=True))
+
+    datos = ""
+    if es_articulo:
+        datos = '<script type="application/ld+json">%s</script>' % json.dumps({
+            "@context": "https://schema.org",
+            "@type": "TechArticle",
+            "headline": titulo,
+            "description": descripcion,
+            "datePublished": fecha,
+            "dateModified": actualizado or fecha,
+            "author": {"@type": "Person", "name": cfg["autor"]},
+            "publisher": {"@type": "Organization", "name": cfg["nombre"]},
+            "mainEntityOfPage": canonica,
+        }, ensure_ascii=False)
+
+    meta_fecha = ""
+    if fecha:
+        meta_fecha = '<p class="meta">Measured %s' % html.escape(fecha)
+        if actualizado and actualizado != fecha:
+            meta_fecha += " &middot; updated %s" % html.escape(actualizado)
+        meta_fecha += " &middot; by %s</p>" % html.escape(cfg["autor"])
+
+    return """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%(titulo)s</title>
+<meta name="description" content="%(desc)s">
+<link rel="canonical" href="%(canonica)s">
+<meta property="og:type" content="article">
+<meta property="og:title" content="%(titulo)s">
+<meta property="og:description" content="%(desc)s">
+<meta property="og:url" content="%(canonica)s">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="icon" href="data:,">
+%(datos)s
+%(anuncios)s
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">%(nombre)s</a><span>%(lema)s</span>
+</div></header>
+<main class="envoltura">
+<h1>%(h1)s</h1>
+<p class="resumen">%(desc)s</p>
+%(meta_fecha)s
+%(cuerpo)s
+</main>
+<footer><div class="envoltura">
+<p>%(nombre)s &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
+</div></footer>
+</body>
+</html>
+""" % {
+        "titulo": html.escape(
+            titulo if titulo == cfg["nombre"]
+            else titulo + " · " + cfg["nombre"], quote=True),
+        "h1": en_linea(titulo),
+        "desc": html.escape(descripcion, quote=True),
+        "canonica": html.escape(canonica, quote=True),
+        "nombre": html.escape(cfg["nombre"]),
+        "lema": html.escape(cfg["lema"]),
+        "datos": datos,
+        "anuncios": anuncios,
+        "meta_fecha": meta_fecha,
+        "cuerpo": cuerpo,
+    }
+
+
+def main() -> None:
+    cfg = json.load(io.open(CONFIG, encoding="utf-8"))
+    if os.path.isdir(SALIDA):
+        shutil.rmtree(SALIDA)
+    os.makedirs(SALIDA)
+    shutil.copy(os.path.join(PLANTILLA, "estilo.css"), SALIDA)
+
+    arts = []
+    for f in sorted(os.listdir(CONTENIDO)):
+        if not f.endswith(".md") or f.startswith("_"):
+            continue
+        meta, cuerpo = leer(os.path.join(CONTENIDO, f))
+        ruta = meta.get("slug", f[:-3]) + ".html"
+        es_art = meta.get("tipo", "articulo") == "articulo"
+        io.open(os.path.join(SALIDA, ruta), "w", encoding="utf-8").write(
+            pagina(cfg, titulo=meta["titulo"], descripcion=meta["descripcion"],
+                   ruta=ruta, cuerpo=a_html(cuerpo), fecha=meta.get("fecha", ""),
+                   actualizado=meta.get("actualizado", ""), es_articulo=es_art))
+        if es_art:
+            arts.append((meta.get("fecha", ""), ruta,
+                         meta["titulo"], meta["descripcion"]))
+        print("  %-36s %s" % (ruta, meta["titulo"][:44]))
+
+    arts.sort(reverse=True)
+    lista = ['<ul class="indice">']
+    for _, ruta, tit, desc in arts:
+        lista.append('<li><a href="/%s">%s</a><p>%s</p></li>'
+                     % (ruta, en_linea(tit), en_linea(desc)))
+    lista.append("</ul>")
+    io.open(os.path.join(SALIDA, "index.html"), "w", encoding="utf-8").write(
+        pagina(cfg, titulo=cfg["nombre"], descripcion=cfg["descripcion"],
+               ruta="index.html", cuerpo="".join(lista), es_articulo=False))
+
+    base = cfg["url"].rstrip("/")
+    hoy = date.today().isoformat()
+    sm = ['<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          "<url><loc>%s/</loc><lastmod>%s</lastmod></url>" % (base, hoy)]
+    for f, ruta, _, _ in arts:
+        sm.append("<url><loc>%s/%s</loc><lastmod>%s</lastmod></url>"
+                  % (base, ruta, f or hoy))
+    sm.append("</urlset>")
+    io.open(os.path.join(SALIDA, "sitemap.xml"), "w",
+            encoding="utf-8").write("\n".join(sm))
+
+    io.open(os.path.join(SALIDA, "robots.txt"), "w", encoding="utf-8").write(
+        "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % base)
+    if cfg.get("adsense_pub"):
+        io.open(os.path.join(SALIDA, "ads.txt"), "w", encoding="utf-8").write(
+            "google.com, %s, DIRECT, f08c47fec0942fa0\n" % cfg["adsense_pub"])
+    if cfg.get("dominio"):
+        io.open(os.path.join(SALIDA, "CNAME"), "w", encoding="utf-8").write(
+            cfg["dominio"] + "\n")
+    io.open(os.path.join(SALIDA, ".nojekyll"), "w", encoding="utf-8").write("")
+
+    print("\n  %d articulos + index, sitemap, robots -> %s" % (len(arts), SALIDA))
+
+    if "--servir" in sys.argv:
+        import http.server
+        import socketserver
+        os.chdir(SALIDA)
+        print("  http://localhost:8000   (ctrl+c para parar)")
+        socketserver.TCPServer(
+            ("", 8000), http.server.SimpleHTTPRequestHandler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

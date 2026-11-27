@@ -1,0 +1,35 @@
+:root{--fondo:#fff;--texto:#1a1a1a;--suave:#555;--linea:#e3e3e3;--acento:#0b5bd3;--codigo:#f6f8fa}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f1115;--texto:#e8e8e8;--suave:#a0a0a0;--linea:#2a2d35;--acento:#6aa6ff;--codigo:#171a21}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--texto);
+ font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.envoltura{max-width:46rem;margin:0 auto;padding:0 16px}
+header{border-bottom:1px solid var(--linea);padding:14px 0;margin-bottom:2.2rem}
+header a.marca{font-weight:700;text-decoration:none;color:var(--texto);letter-spacing:-.01em}
+header span{color:var(--suave);font-size:.84rem;margin-left:.6rem}
+h1{font-size:1.95rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 .4rem}
+h2{font-size:1.3rem;margin:2.4rem 0 .7rem;letter-spacing:-.01em}
+h3{font-size:1.05rem;margin:1.8rem 0 .5rem}
+.resumen{color:var(--suave);font-size:1.05rem;margin:0 0 1.6rem}
+.meta{color:var(--suave);font-size:.84rem;border-bottom:1px solid var(--linea);padding-bottom:1.3rem;margin-bottom:1.8rem}
+p,li{overflow-wrap:break-word}
+a{color:var(--acento)}
+code{background:var(--codigo);padding:.12em .34em;border-radius:3px;font-size:.88em;
+ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--codigo);border:1px solid var(--linea);border-radius:6px;
+ padding:14px;overflow-x:auto;font-size:.86rem;line-height:1.5}
+pre code{background:none;padding:0;font-size:1em}
+blockquote{margin:1.4rem 0;padding:.2rem 0 .2rem 1rem;border-left:3px solid var(--linea);color:var(--suave)}
+.caja{border:1px solid var(--linea);border-radius:6px;padding:1rem 1.1rem;margin:1.6rem 0;background:var(--codigo)}
+.caja strong:first-child{display:block;margin-bottom:.3rem}
+table{border-collapse:collapse;width:100%;font-size:.92rem;margin:1.4rem 0;display:block;overflow-x:auto}
+th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--linea)}
+th{font-weight:600}
+footer{border-top:1px solid var(--linea);margin-top:4rem;padding:1.6rem 0 3rem;
+ color:var(--suave);font-size:.86rem}
+footer a{color:var(--suave)}
+ul.indice{list-style:none;padding:0}
+ul.indice li{border-bottom:1px solid var(--linea);padding:1rem 0}
+ul.indice a{font-weight:600;text-decoration:none;font-size:1.06rem}
+ul.indice p{margin:.3rem 0 0;color:var(--suave);font-size:.93rem}

@@ -1,0 +1,11 @@
+{
+  "nombre": "Exit Zero",
+  "lema": "it said success",
+  "lema_largo": "Measured notes on tools that report success and are wrong.",
+  "descripcion": "Specific, reproducible notes on tools and platforms that return a confident wrong answer: self-matching checks, silent truncations, searches that miss, defaults that disable what you are measuring. Every page shows the measurement that proves it.",
+  "autor": "marche11",
+  "dominio": "exit-zero.dev",
+  "url": "https://exit-zero.dev",
+  "adsense_cliente": "",
+  "adsense_pub": ""
+}

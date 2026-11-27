@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exit Zero</title>
+<meta name="description" content="Specific, reproducible notes on tools and platforms that return a confident wrong answer: self-matching checks, silent truncations, searches that miss, defaults that disable what you are measuring. Every page shows the measurement that proves it.">
+<link rel="canonical" href="https://exit-zero.dev/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Exit Zero">
+<meta property="og:description" content="Specific, reproducible notes on tools and platforms that return a confident wrong answer: self-matching checks, silent truncations, searches that miss, defaults that disable what you are measuring. Every page shows the measurement that proves it.">
+<meta property="og:url" content="https://exit-zero.dev/">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="icon" href="data:,">
+
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura">
+<h1>Exit Zero</h1>
+<p class="resumen">Specific, reproducible notes on tools and platforms that return a confident wrong answer: self-matching checks, silent truncations, searches that miss, defaults that disable what you are measuring. Every page shows the measurement that proves it.</p>
+
+<ul class="indice"><li><a href="/pgrep-f-matches-the-shell-that-called-it.html">pgrep -f matches the shell that called it</a><p>A liveness check written as <code>if pgrep -f PATTERN; then</code> reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.</p></li></ul>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
+</div></footer>
+</body>
+</html>
