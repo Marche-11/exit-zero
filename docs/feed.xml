@@ -6,6 +6,12 @@
 <language>en</language>
 <atom:link href="https://exit-zero.dev/feed.xml" rel="self" type="application/rss+xml"/>
 <item>
+<title>Git Bash rewrites any argument that starts with a slash</title>
+<link>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</guid>
+<description>On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.</description>
+</item>
+<item>
 <title>pgrep -f matches the shell that called it</title>
 <link>https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html</guid>

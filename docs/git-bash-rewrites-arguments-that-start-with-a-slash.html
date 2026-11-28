@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git Bash rewrites any argument that starts with a slash · Exit Zero</title>
+<meta name="description" content="On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.">
+<link rel="canonical" href="https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Git Bash rewrites any argument that starts with a slash · Exit Zero">
+<meta property="og:description" content="On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.">
+<meta property="og:url" content="https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Git Bash rewrites any argument that starts with a slash · Exit Zero">
+<meta name="twitter:description" content="On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Git Bash rewrites any argument that starts with a slash", "description": "On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "Git Bash rewrites any argument that starts with a slash"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura">
+<article>
+<h1>Git Bash rewrites any argument that starts with a slash</h1>
+<p class="resumen">An API path, a container path, a Kubernetes resource — anything beginning with a slash gets silently converted into a Windows filesystem path before the program is even started. Testing it with <code>echo</code> shows nothing wrong, because <code>echo</code> is one of the programs it does not affect.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 4 min read</p>
+<h2>The symptom</h2>
+<pre><code>$ gh api /user
+invalid API endpoint: "C:/Program Files/Git/user". Your shell might be
+rewriting URL paths as filesystem paths. To avoid this, omit the leading
+slash from the endpoint argument</code></pre>
+<p>The argument typed was <code>/user</code>. The program received <code>C:/Program Files/Git/user</code>. Nothing in between reported an error, and the shell printed no warning.</p>
+<p>The GitHub CLI is unusually helpful here: it recognises its own mangled input and tells you what happened. Most programs do not. They receive a Windows path where a URL path, a container path or a resource name was meant, and fail with something that looks like your mistake.</p>
+<h2>Why <code>echo</code> will not show you this</h2>
+<p>The instinct is to check what the shell is passing:</p>
+<pre><code>$ /usr/bin/echo /user/repos
+/user/repos</code></pre>
+<p>Unchanged. No conversion, nothing suspicious — so the problem must be elsewhere. It is not.</p>
+<div class="caja"><p><strong>The diagnostic you reach for is one of the few commands the behaviour does not apply to.</strong> Confirming the argument with <code>echo</code> confirms nothing about what <code>gh</code> will receive.</p></div>
+<h2>The mechanism</h2>
+<p>Git Bash runs on MSYS2, which bridges a POSIX world and a Windows one. When it starts a program, it rewrites arguments that look like POSIX paths into Windows paths, so that <code>cat /etc/hosts</code> can work at all.</p>
+<p>The rewrite is applied <strong>only when the program being started is not linked against the MSYS runtime.</strong> An MSYS-linked program understands POSIX paths on its own, so its arguments are left alone. A native Windows program does not, so MSYS translates for it.</p>
+<p>That single rule explains the whole contradiction. Compare the two binaries:</p>
+<pre><code>$ ldd /usr/bin/echo | grep msys
+        msys-intl-8.dll =&gt; /usr/bin/msys-intl-8.dll
+        msys-2.0.dll =&gt; /usr/bin/msys-2.0.dll
+        msys-iconv-2.dll =&gt; /usr/bin/msys-iconv-2.dll
+
+$ where gh
+C:\Program Files\GitHub CLI\gh.exe
+
+$ ldd "/c/Program Files/GitHub CLI/gh.exe" | grep -c msys
+0</code></pre>
+<p><code>echo</code> links <code>msys-2.0.dll</code>, so it keeps <code>/user/repos</code>. <code>gh.exe</code> links nothing from MSYS, so it gets <code>C:/Program Files/Git/user</code>.</p>
+<p>And <code>C:/Program Files/Git</code> is not arbitrary: it is the Git for Windows install root, which MSYS treats as the POSIX filesystem root. <code>/user</code> is being resolved against it exactly as <code>/etc</code> or <code>/usr</code> would be.</p>
+<h2>What it affects</h2>
+<p>Any native Windows executable invoked from Git Bash with an argument beginning with a single slash. Three measured on the same machine:</p>
+<table><thead><tr><th>you type</th><th>what happens</th></tr></thead><tbody><tr><td><code>gh api /user</code></td><td>error naming <code>C:/Program Files/Git/user</code></td></tr><tr><td><code>cmd //c echo /user</code></td><td>prints <code>"C:/Program Files/Git/user"</code></td></tr><tr><td><code>openssl ... -subj /CN=test</code></td><td><strong>silent failure, no certificate, no error</strong></td></tr></tbody></table>
+<p>The <code>openssl</code> case is the one to be afraid of. It is a native binary — <code>ldd</code> reports zero MSYS libraries — and with a converted subject it simply produces nothing and says nothing:</p>
+<pre><code>$ openssl req -x509 -nodes -newkey rsa:2048 -keyout k.pem -out c.pem \
+      -days 1 -subj /CN=test
+$ openssl x509 -in c.pem -noout -subject
+                                              &lt;- no output: no certificate
+
+$ openssl req -x509 -nodes -newkey rsa:2048 -keyout k.pem -out c.pem \
+      -days 1 -subj //CN=test
+$ openssl x509 -in c.pem -noout -subject
+subject=CN=test</code></pre>
+<p>No diagnostic, no non-zero message on screen, no certificate. The same command with one extra slash works.</p>
+<p>Docker volume mounts and Kubernetes resource paths are commonly reported to hit the same rule, but those tools were not installed on the machine used here, so they are not claimed as measured.</p>
+<p>A full URL is safe, because <code>https://host/user</code> does not begin with a slash — only the bare path form is affected:</p>
+<pre><code>$ curl -o /dev/null -w "%{url_effective}" https://httpbin.org/anything/user
+https://httpbin.org/anything/user</code></pre>
+<h2>Three fixes, all verified</h2>
+<h3>Omit the leading slash</h3>
+<p>The simplest, and what the CLI itself suggests. Only works for tools that accept a relative form.</p>
+<pre><code>$ gh api user --jq .login
+marche11</code></pre>
+<h3><code>MSYS_NO_PATHCONV=1</code></h3>
+<p>Disables conversion for one command. Use this when the leading slash is required and cannot be dropped.</p>
+<pre><code>$ MSYS_NO_PATHCONV=1 gh api /user --jq .login
+marche11</code></pre>
+<p>Set it for a whole script with <code>export MSYS_NO_PATHCONV=1</code>, but do so deliberately: anything in that script that *does* need a real path translated will then break instead.</p>
+<h3>A double leading slash</h3>
+<p>MSYS treats <code>//</code> as an escape and strips one slash without converting. It is the terse fix, and it survives being pasted into a <code>Makefile</code> or a CI step where setting an environment variable is awkward.</p>
+<pre><code>$ gh api //user --jq .login
+marche11</code></pre>
+<p>All three return the same correct answer. The surrounding environment for these runs was <code>MSYSTEM=MINGW64</code> with <code>MSYS_NO_PATHCONV</code> unset.</p>
+<h2>Why this one is worth knowing</h2>
+<p>The failure has three properties that together make it expensive:</p>
+<ol><li><strong>It happens before your program runs.</strong> No amount of reading your own code</li></ol>
+<p>will find it, because your code is correct.</p>
+<ol><li><strong>The obvious check exonerates the shell.</strong> <code>echo</code> is MSYS-linked, so it</li></ol>
+<p>reports that nothing is wrong.</p>
+<ol><li><strong>It usually does not say so.</strong> <code>gh</code> is the exception. Most tools report a</li></ol>
+<p>confusing downstream error — a 404, a missing file, an invalid resource — and you go looking at the wrong layer.</p>
+<p>The general form: <strong>when a program receives something you did not type, check whether anything between you and it is allowed to rewrite arguments.</strong> On Git Bash, something is.</p>
+<h2>Measured on</h2>
+<p>Windows 11, <code>MSYSTEM=MINGW64</code> (Git for Windows), <code>MSYS_NO_PATHCONV</code> unset, GitHub CLI at <code>C:\Program Files\GitHub CLI\gh.exe</code>, OpenSSL from the Git for Windows distribution. Every command block above is real output from that machine. Claims about tools that were not installed are marked as unmeasured.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+</script>
+</body>
+</html>
