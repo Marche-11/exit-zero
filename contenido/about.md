@@ -83,10 +83,16 @@ The source of this site, including every article, is public at
 A Python script of about four hundred lines using only the standard library.
 No framework, no build toolchain, no dependencies to keep patched.
 
-There is no server: the pages are static files. Nothing on this site has a
-form, a login, a database, or a line of third-party JavaScript, and no font or
-script is loaded from anywhere else. A page here weighs a few kilobytes and
-makes one request.
+There is no server: the pages are static files. No page has a form, a login or
+a database, no font is loaded from anywhere else, and the only JavaScript
+written here is about fifteen lines that fade sections in as you scroll — it
+sets no cookie, sends nothing anywhere, and the page reads correctly without
+it.
 
-Advertising is the exception to that and it is described plainly on the
-[privacy page](/privacy.html), including how to switch it off.
+**The advertising is the exception, and it is a real one.** This site is funded
+by Google AdSense, which loads a script from Google on every page, sets
+cookies, and sees your IP address. That is a third-party script doing
+third-party things, and saying otherwise because the rest of the site is clean
+would be the kind of convenient claim this site exists to complain about. What
+it collects and how to switch it off are on the [privacy page](/privacy.html),
+and nothing here will ever ask you not to block it.

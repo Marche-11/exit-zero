@@ -6,8 +6,8 @@
   "autor": "marche11",
   "dominio": "exit-zero.dev",
   "url": "https://exit-zero.dev",
-  "adsense_cliente": "",
-  "adsense_pub": "",
+  "adsense_cliente": "ca-pub-7217968499057838",
+  "adsense_pub": "pub-7217968499057838",
   "lede": "Specific, reproducible cases where a tool returned a confident wrong answer: a liveness check that matched itself, a search that could not find what was there, a count that stopped short without saying so. Every page shows the measurement, and the control that proves it.",
   "resumen_portada": "A check that passes is not the same as a thing that works.",
   "verificacion_google": "jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs"
