@@ -52,7 +52,18 @@ body {
 
 ::selection { background: var(--acento-sue); color: var(--texto); }
 
-.envoltura { max-width: 43rem; margin: 0 auto; padding: 0 20px; }
+.envoltura { max-width: 54rem; margin: 0 auto; padding: 0 24px; }
+
+/* la portada usa mas pantalla: las tarjetas van en rejilla */
+body.portada .envoltura { max-width: 76rem; }
+body.portada header .envoltura { max-width: 76rem; }
+
+/* el codigo y las tablas se salen del ancho del texto: el texto se lee
+   comodo y la pantalla igual se aprovecha */
+@media (min-width: 1100px) {
+  article > pre,
+  article > table { width: calc(100% + 9rem); margin-left: -4.5rem; }
+}
 
 /* ---------------------------------------------------------- cabecera */
 header {
@@ -244,37 +255,68 @@ tbody tr:hover { background: var(--linea-sutil); }
   border-bottom: 1px solid var(--linea-sutil);
 }
 
-ul.indice { list-style: none; padding: 0; margin: 0; }
-ul.indice li { margin: 0 0 .9rem; }
+ul.indice {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1.15rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  align-items: stretch;
+}
+ul.indice li { margin: 0; display: flex; }
 
 ul.indice a {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   background: var(--tarjeta);
   border: 1px solid var(--linea);
-  border-radius: 10px;
-  padding: 1.15rem 1.3rem;
+  border-radius: 12px;
+  padding: 1.5rem 1.55rem 1.6rem;
   text-decoration: none;
   color: var(--texto);
-  font-weight: 650;
-  font-size: 1.03rem;
-  letter-spacing: -0.014em;
-  line-height: 1.4;
   box-shadow: var(--sombra);
-  transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+/* franja de acento arriba: separa visualmente una tarjeta de la siguiente */
+ul.indice a::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--acento);
+  opacity: 0;
+  transition: opacity .16s ease;
 }
 ul.indice a:hover {
   border-color: var(--acento);
   box-shadow: var(--sombra-alta);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
-ul.indice a p {
-  margin: .45rem 0 0;
+ul.indice a:hover::before { opacity: 1; }
+
+ul.indice .t {
+  display: block;
+  font-weight: 650;
+  font-size: 1.09rem;
+  letter-spacing: -0.019em;
+  line-height: 1.34;
+  margin-bottom: .62rem;
+}
+ul.indice a:hover .t { color: var(--acento); }
+
+ul.indice .d {
+  display: block;
   color: var(--suave);
-  font-size: .93rem;
+  font-size: .925rem;
   font-weight: 400;
-  line-height: 1.58;
+  line-height: 1.6;
   letter-spacing: 0;
 }
+ul.indice .d code { font-size: .86em; }
 
 /* ---------------------------------------------------------- volver */
 .volver {
@@ -356,7 +398,9 @@ main { position: relative; }
 /* ---------------------------------------------------------- telefono */
 @media (max-width: 640px) {
   body { font-size: 16.5px; }
-  .envoltura { padding: 0 16px; }
+  .envoltura, body.portada .envoltura { padding: 0 16px; }
+  ul.indice { gap: .85rem; }
+  ul.indice a { padding: 1.2rem 1.25rem 1.3rem; }
   h1 { font-size: 1.72rem; }
   h2 { font-size: 1.22rem; margin-top: 2.5rem; }
   header { margin-bottom: 2.4rem; }

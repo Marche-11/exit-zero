@@ -362,7 +362,8 @@ def main() -> None:
         lista.append('<p class="lede">%s</p>' % en_linea(cfg["lede"]))
     lista.append('<ul class="indice">')
     for _, ruta, tit, desc in arts:
-        lista.append('<li><a href="/%s">%s</a><p>%s</p></li>'
+        lista.append('<li><a href="/%s"><span class="t">%s</span>'
+                     '<span class="d">%s</span></a></li>'
                      % (ruta, en_linea(tit), en_linea(desc)))
     lista.append("</ul>")
     io.open(os.path.join(SALIDA, "index.html"), "w", encoding="utf-8").write(
