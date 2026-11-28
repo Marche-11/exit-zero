@@ -2,10 +2,11 @@
   "nombre": "Exit Zero",
   "lema": "it said success",
   "lema_largo": "Measured notes on tools that report success and are wrong.",
-  "descripcion": "Specific, reproducible notes on tools and platforms that return a confident wrong answer: self-matching checks, silent truncations, searches that miss, defaults that disable what you are measuring. Every page shows the measurement that proves it.",
+  "descripcion": "Notes on tools that report success and are wrong. Every page shows the measurement that proves it, and the positive control that makes the measurement trustworthy.",
   "autor": "marche11",
   "dominio": "exit-zero.dev",
   "url": "https://exit-zero.dev",
   "adsense_cliente": "",
-  "adsense_pub": ""
+  "adsense_pub": "",
+  "lede": "A check that passes is not the same as a thing that works. These are specific, reproducible cases where a tool returned a confident wrong answer: a liveness check that matched itself, a search that could not find what was there, a count that stopped short without saying so. Every page shows the measurement, and the control that proves the measurement."
 }

@@ -54,6 +54,7 @@
 <p>This site is technical reference material for software developers and is not directed at children. No age information is collected, because no information is collected.</p>
 <h2>Contact</h2>
 <p>This site is published under the pseudonym marche11. Corrections to any technical claim on any page are welcome and will be made; every page states how its claim was measured so that it can be checked and, where I got it wrong, disproved.</p>
+<a class="volver" href="/">&larr; all notes</a>
 </main>
 <footer><div class="envoltura">
 <p>Exit Zero &mdash; every page states how the claim was measured and links the
@@ -61,5 +62,31 @@ source. Nothing is published that could let anyone attack a system they do not
 own.</p>
 <p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
 </div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var nodos = document.querySelectorAll(
+    'main > h2, main > h3, main > p, main > pre, main > ul, main > ol,' +
+    'main > table, main > blockquote, main > .caja, main > .volver');
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+</script>
 </body>
 </html>

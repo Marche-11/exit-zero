@@ -206,7 +206,7 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 %(datos)s
 %(anuncios)s
 </head>
-<body>
+<body%(clase)s>
 <header><div class="envoltura">
 <a class="marca" href="/">%(nombre)s</a><span>%(lema)s</span>
 </div></header>
@@ -215,6 +215,7 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 <p class="resumen">%(desc)s</p>
 %(meta_fecha)s
 %(cuerpo)s
+%(volver)s
 </main>
 <footer><div class="envoltura">
 <p>%(nombre)s &mdash; every page states how the claim was measured and links the
@@ -222,6 +223,32 @@ source. Nothing is published that could let anyone attack a system they do not
 own.</p>
 <p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
 </div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var nodos = document.querySelectorAll(
+    'main > h2, main > h3, main > p, main > pre, main > ul, main > ol,' +
+    'main > table, main > blockquote, main > .caja, main > .volver');
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8%% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i %% 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+</script>
 </body>
 </html>
 """ % {
@@ -237,6 +264,9 @@ own.</p>
         "anuncios": anuncios,
         "meta_fecha": meta_fecha,
         "cuerpo": cuerpo,
+        "clase": "" if es_articulo or ruta != "index.html" else ' class="portada"',
+        "volver": ('<a class="volver" href="/">&larr; all notes</a>'
+                   if ruta != "index.html" else ""),
     }
 
 
@@ -264,7 +294,10 @@ def main() -> None:
         print("  %-36s %s" % (ruta, meta["titulo"][:44]))
 
     arts.sort(reverse=True)
-    lista = ['<ul class="indice">']
+    lista = []
+    if cfg.get("lede"):
+        lista.append('<p class="lede">%s</p>' % en_linea(cfg["lede"]))
+    lista.append('<ul class="indice">')
     for _, ruta, tit, desc in arts:
         lista.append('<li><a href="/%s">%s</a><p>%s</p></li>'
                      % (ruta, en_linea(tit), en_linea(desc)))
