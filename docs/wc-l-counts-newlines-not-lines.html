@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>wc -l counts newlines, not lines · Exit Zero</title>
+<meta name="description" content="A 5-byte file with text in it, and `wc -l` reports 0. On the same file `git diff` counts 3 lines where `wc -l` counts 2. Both exit 0.">
+<link rel="canonical" href="https://exit-zero.dev/wc-l-counts-newlines-not-lines.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="wc -l counts newlines, not lines · Exit Zero">
+<meta property="og:description" content="A 5-byte file with text in it, and `wc -l` reports 0. On the same file `git diff` counts 3 lines where `wc -l` counts 2. Both exit 0.">
+<meta property="og:url" content="https://exit-zero.dev/wc-l-counts-newlines-not-lines.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="wc -l counts newlines, not lines · Exit Zero">
+<meta name="twitter:description" content="A 5-byte file with text in it, and `wc -l` reports 0. On the same file `git diff` counts 3 lines where `wc -l` counts 2. Both exit 0.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "wc -l counts newlines, not lines", "description": "A 5-byte file with text in it, and `wc -l` reports 0. On the same file `git diff` counts 3 lines where `wc -l` counts 2. Both exit 0.", "datePublished": "2026-11-27", "dateModified": "2026-11-27", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/wc-l-counts-newlines-not-lines.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "wc -l counts newlines, not lines"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#five-tools-one-file-two-different-answers">Five tools, one file, two different answers</a></li><li><a href="#the-damage-is-in-the-loop-not-the-count">The damage is in the loop, not the count</a></li><li><a href="#two-standard-tools-disagree-in-writing">Two standard tools disagree in writing</a></li><li><a href="#where-my-guess-was-wrong">Where my guess was wrong</a></li><li><a href="#the-plumbing-decides-invisibly">The plumbing decides, invisibly</a></li><li><a href="#detect-it-then-decide">Detect it, then decide</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>wc -l counts newlines, not lines</h1>
+<p class="resumen">A file with text in it where <code>wc -l</code> answers 0. The tool is behaving exactly as specified — it counts newline characters, and the last line of your data may not have one. Nothing reports an error, two standard tools disagree in writing about the same file, and the most common way to loop over a file silently skips its last record.</p>
+<p class="meta">Measured <time datetime="2026-11-27">2026-11-27</time> &middot; by marche11 &middot; 7 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ printf 'alpha' &gt; p_printf.txt
+$ wc -c &lt; p_printf.txt
+5
+$ wc -l &lt; p_printf.txt
+0</code></pre>
+<p>Five bytes of text, and the line count is zero. Exit status 0, no warning. The same file, asked by a different tool:</p>
+<pre><code>$ grep -c '' p_printf.txt
+1</code></pre>
+<p>One of these is counting lines. The other is counting newline characters, and there are none, because <code>printf</code> was not given a <code>\n</code>.</p>
+<h2 id="five-tools-one-file-two-different-answers">Five tools, one file, two different answers</h2>
+<p>A three-record file with no final newline, against the same file with one. The right-hand column is the control: when the data is properly terminated, everything agrees, which is how you know the left column is measuring a real disagreement and not five broken commands.</p>
+<pre><code>$ printf 'alpha\nbeta\ngamma'   &gt; noeol.txt
+$ printf 'alpha\nbeta\ngamma\n' &gt; eol.txt</code></pre>
+<table><thead><tr><th>command</th><th><code>noeol.txt</code> (16 bytes)</th><th><code>eol.txt</code> (17 bytes)</th></tr></thead><tbody><tr><td><code>wc -l</code></td><td><strong>2</strong></td><td>3</td></tr><tr><td><code>grep -c ''</code></td><td>3</td><td>3</td></tr><tr><td><code>awk 'END{print NR}'</code></td><td>3</td><td>3</td></tr><tr><td><code>sed -n '$='</code></td><td>3</td><td>3</td></tr><tr><td><code>while read -r l</code></td><td><strong>2</strong></td><td>3</td></tr></tbody></table>
+<p>Two of the five are short by one. All five exit 0. One byte of difference in the input, and no diagnostic anywhere.</p>
+<div class="caja"><p>The disagreement is not a bug in any of them. <code>wc -l</code> is specified to count newlines; <code>grep -c ''</code> is specified to count lines, where a trailing fragment counts as one. <strong>Both answers are correct for the question each tool was actually asked.</strong> The wrong thing in the room is the assumption that those are the same question.</p></div>
+<h2 id="the-damage-is-in-the-loop-not-the-count">The damage is in the loop, not the count</h2>
+<p>Nobody is really harmed by a count being off by one. What costs you is that <code>while read</code> — the ordinary way to process a file record by record — is one of the two that drops the last record:</p>
+<pre><code>$ while read -r l; do echo "  processing $l"; done &lt; noeol.txt
+  processing alpha
+  processing beta</code></pre>
+<p><code>gamma</code> was never processed. The loop ran, exited 0, and reported nothing. If that file is a list of things to upload, delete, retry or verify, the last one silently did not happen.</p>
+<p><code>read</code> returns false when it hits end-of-file without a delimiter — but it *has already assigned* the partial line to the variable. So the data is in hand and the loop condition throws it away. The guard is to check for it:</p>
+<pre><code>$ while read -r l || [ -n "$l" ]; do echo "  processing $l"; done &lt; noeol.txt
+  processing alpha
+  processing beta
+  processing gamma</code></pre>
+<p>And the control, because a fix that over-processes is also a bug — the same two loops on the terminated file:</p>
+<pre><code>plain  : alpha beta gamma
+guarded: alpha beta gamma</code></pre>
+<p>Identical. The guard adds the missing record and does not invent an extra empty one.</p>
+<h2 id="two-standard-tools-disagree-in-writing">Two standard tools disagree in writing</h2>
+<p>This is the clearest statement of the contradiction. <code>git</code> stages the same file and prints its own line count in the hunk header:</p>
+<pre><code>$ git diff --cached
+diff --git a/noeol.txt b/noeol.txt
+new file mode 100644
+index 0000000..b9e9ab4
+--- /dev/null
++++ b/noeol.txt
+@@ -0,0 +1,3 @@
++alpha
++beta
++gamma
+\ No newline at end of file</code></pre>
+<p><code>+1,3</code> — three lines. <code>wc -l</code> said two. Same file, same moment.</p>
+<p>Note what <code>git</code> does that almost nothing else does: it *says so*, in that last line. <code>diff(1)</code> does too:</p>
+<pre><code>$ diff noeol.txt eol.txt
+3c3
+&lt; gamma
+\ No newline at end of file
+---
+&gt; gamma</code></pre>
+<p>Two files whose text is identical, reported as differing, with the reason spelled out. The diff tools are the exception; they have to represent the byte exactly, so they cannot paper over it. Everything else quietly picks one interpretation.</p>
+<h2 id="where-my-guess-was-wrong">Where my guess was wrong</h2>
+<p>The hypothesis I started with was that this is widespread in real file trees, and that a scan would turn up plenty of ordinary text files missing their final newline. <strong>The measurement says no, and twice.</strong></p>
+<p>A first pass over 400 files in a system tree found 153 without a final newline, which looked like it confirmed the idea. It did not: the filter had not excluded binary files, and a line count over a <code>.png</code> or a compiled message catalogue is meaningless anyway. Restricted to text:</p>
+<pre><code>=== text files only, neutral system tree /usr/share ===
+text files checked: 202   lacking a final newline: 0
+
+=== Python 3.14 stdlib, .py files ===
+checked=398  no final newline=0</code></pre>
+<p>Zero out of 202. Zero out of 398. Maintained source trees terminate their files, and the 153 was an artefact of my own sloppy filter — a reminder that the first measurement agreeing with you is the one to re-run.</p>
+<p>So the honest version of the claim is narrower than the one I set out to make. This does not bite you on checked-in source. It bites you on <strong>generated</strong> data: a file written by <code>printf</code> without a trailing <code>\n</code>, an export from a tool that omits it, an editor with "insert final newline" turned off, a payload assembled by string concatenation. Data you produced, in other words, rather than data you cloned.</p>
+<h2 id="the-plumbing-decides-invisibly">The plumbing decides, invisibly</h2>
+<p>Worth knowing because it explains contradictory results on what you think is the same data. The same bytes, counted three ways:</p>
+<pre><code>$ printf 'a\nb' &gt; v.txt
+$ cat v.txt | wc -l
+1
+$ echo "$(cat v.txt)" | wc -l
+2
+$ wc -l &lt;&lt;&lt; "$(cat v.txt)"
+2</code></pre>
+<p>Routing the data through <code>$(...)</code> changes the answer. Command substitution strips trailing newlines, and then <code>echo</code> and <code>&lt;&lt;&lt;</code> each append one — so the quoted, careful-looking version is the one that *adds* a newline that was not in the file. Neither 1 nor 2 is a bug; the pipeline is simply not the same pipeline.</p>
+<h2 id="detect-it-then-decide">Detect it, then decide</h2>
+<h3>One command, no ambiguity</h3>
+<p><code>$(...)</code> strips the trailing newline, so if anything is left the file does not end in one:</p>
+<pre><code>$ for f in noeol.txt eol.txt; do printf "%-10s " "$f"; \
+    if [ -n "$(tail -c1 "$f")" ]; then echo "NO final newline"; \
+    else echo "ends with a newline"; fi; done
+noeol.txt  NO final newline
+eol.txt    ends with a newline</code></pre>
+<h3>Count with something that counts lines</h3>
+<pre><code>$ grep -c '' noeol.txt
+3
+$ awk 'END{print NR}' noeol.txt
+3</code></pre>
+<p>Both correct on both files, per the table above. If what you want is "how many records are in here", these answer that question; <code>wc -l</code> answers a different one.</p>
+<h3>Guard the loop rather than trusting the input</h3>
+<pre><code>while read -r line || [ -n "$line" ]; do
+  ...
+done &lt; "$file"</code></pre>
+<p>Verified in both directions above. Use it on any file you did not generate yourself, which is most of them.</p>
+<h3>Fix the producer where you can</h3>
+<p>If you are writing the file, end it with a newline. This is not a style preference — it is what makes every tool downstream agree with every other one. The <code>-n</code>-less <code>printf</code>, the <code>echo -n</code>, the last <code>write()</code> without <code>"\n"</code>: that is where the ambiguity is introduced, and it is cheaper to remove it there than to defend against it in every consumer.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>It presents as a counting disagreement and lands as missing work.</strong> The</li></ol>
+<p>off-by-one in <code>wc -l</code> is harmless; the same off-by-one in <code>while read</code> means the last item was never processed.</p>
+<ol><li><strong>Nothing is broken, so nothing reports an error.</strong> Every tool here is</li></ol>
+<p>behaving to spec, and specs differ.</p>
+<ol><li><strong>The obvious check passes.</strong> <code>cat</code> the file and you see three lines;</li></ol>
+<p>open it in an editor and you see three lines. The missing byte is invisible in exactly the views you would use to confirm the file is fine.</p>
+<ol><li><strong>The data's shape depends on plumbing you did not think about.</strong> The same</li></ol>
+<p>bytes count differently depending on whether they passed through a variable.</p>
+<p>The general form: <strong>when two tools disagree about the same file, neither is necessarily wrong — find out which question each one is answering.</strong> Here one counts delimiters and the other counts records, and the file is the unusual case where those differ.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU coreutils <code>wc</code>, GNU grep 3.0, GNU awk, GNU sed and GNU diff as shipped with Git for Windows, bash as the <code>read</code> implementation, git 2.x from the same distribution, Python 3.14 for the stdlib scan, 2026-11-27. The fixture files are three built for this page and named in the text. The two prevalence scans are over <code>/usr/share</code> and the Python 3.14 standard library on this machine; both are installed trees, not a sample of anything wider, and <code>0</code> for them is not a claim about code in general. Counts in the table are the measured outputs, each run against both the unterminated and the terminated fixture.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

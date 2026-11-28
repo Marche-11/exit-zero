@@ -12,6 +12,12 @@
 <description>On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.</description>
 </item>
 <item>
+<title>wc -l counts newlines, not lines</title>
+<link>https://exit-zero.dev/wc-l-counts-newlines-not-lines.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/wc-l-counts-newlines-not-lines.html</guid>
+<description>A 5-byte file with text in it, and `wc -l` reports 0. On the same file `git diff` counts 3 lines where `wc -l` counts 2. Both exit 0.</description>
+</item>
+<item>
 <title>pgrep -f matches the shell that called it</title>
 <link>https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html</guid>

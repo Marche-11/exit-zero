@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://exit-zero.dev/</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/wc-l-counts-newlines-not-lines.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/a-count-equal-to-the-page-size-is-not-a-total.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/a-case-sensitive-zero-is-not-evidence-of-absence.html</loc><lastmod>2026-11-27</lastmod></url>
