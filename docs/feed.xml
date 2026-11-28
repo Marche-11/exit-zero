@@ -18,10 +18,28 @@
 <description>A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.</description>
 </item>
 <item>
+<title>A trailing carriage return hides inside the value</title>
+<link>https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html</guid>
+<description>A CRLF data file makes `[ &quot;$line&quot; = &quot;alpha&quot; ]` fail while `echo &quot;[$line]&quot;` prints `[alpha]`. The debug line you add renders as if nothing is wrong.</description>
+</item>
+<item>
 <title>A pipeline&#x27;s exit status hides the failure</title>
 <link>https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html</guid>
 <description>`false | cat` exits 0, and `set -e` does not stop it. A fetch that failed and a fetch that worked produce the same exit status and the same shaped file.</description>
+</item>
+<item>
+<title>A locale can turn 1.5 into 1,00</title>
+<link>https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html</guid>
+<description>`printf &#x27;%.2f&#x27; 1.5` prints `1,00` under a comma-decimal locale. The warning goes to stderr, the wrong number goes to stdout, and awk disagrees with printf.</description>
+</item>
+<item>
+<title>A file Windows lists but cannot open</title>
+<link>https://exit-zero.dev/a-file-windows-lists-but-cannot-open.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-file-windows-lists-but-cannot-open.html</guid>
+<description>Git Bash writes a 15-byte file named `nul`. Windows lists its real size, then resolves the name to a device. `copy` reports success and copies 0 bytes.</description>
 </item>
 <item>
 <title>A case-only rename is invisible to git status</title>

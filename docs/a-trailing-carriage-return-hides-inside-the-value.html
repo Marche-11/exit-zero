@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A trailing carriage return hides inside the value · Exit Zero</title>
+<meta name="description" content="A CRLF data file makes `[ &quot;$line&quot; = &quot;alpha&quot; ]` fail while `echo &quot;[$line]&quot;` prints `[alpha]`. The debug line you add renders as if nothing is wrong.">
+<link rel="canonical" href="https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="A trailing carriage return hides inside the value · Exit Zero">
+<meta property="og:description" content="A CRLF data file makes `[ &quot;$line&quot; = &quot;alpha&quot; ]` fail while `echo &quot;[$line]&quot;` prints `[alpha]`. The debug line you add renders as if nothing is wrong.">
+<meta property="og:url" content="https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A trailing carriage return hides inside the value · Exit Zero">
+<meta name="twitter:description" content="A CRLF data file makes `[ &quot;$line&quot; = &quot;alpha&quot; ]` fail while `echo &quot;[$line]&quot;` prints `[alpha]`. The debug line you add renders as if nothing is wrong.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A trailing carriage return hides inside the value", "description": "A CRLF data file makes `[ \"$line\" = \"alpha\" ]` fail while `echo \"[$line]\"` prints `[alpha]`. The debug line you add renders as if nothing is wrong.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "A trailing carriage return hides inside the value"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-diagnostic-conceals-itself">The diagnostic conceals itself</a></li><li><a href="#what-i-expected-to-find-and-did-not">What I expected to find, and did not</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#three-fixes-each-checked-against-both-files">Three fixes, each checked against both files</a></li><li><a href="#the-fix-to-think-twice-about">The fix to think twice about</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>A trailing carriage return hides inside the value</h1>
+<p class="resumen">The comparison fails, and the diagnostic you print to find out why comes back looking correct. A carriage return is invisible in every view that would show it to you, and it moves the cursor in a way that actively conceals itself.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 6 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>Two data files with the same three visible characters per line, one written with Unix endings and one with Windows endings, read by the same loop:</p>
+<pre><code>$ printf 'alpha\nbeta\n'     &gt; unix.txt
+$ printf 'alpha\r\nbeta\r\n' &gt; dos.txt</code></pre>
+<pre><code>--- unix.txt ---
+  MATCH on [alpha]
+  no match, value was [beta]
+--- dos.txt ---
+  no match, value was [alpha]
+  no match, value was [beta]</code></pre>
+<p>The loop is <code>while read -r l; do if [ "$l" = "alpha" ]; then ...</code>. On <code>unix.txt</code> the first record matches. On <code>dos.txt</code> it does not — and look at what the failure branch prints: <strong><code>value was [alpha]</code></strong>. The variable appears to contain exactly the string it is being compared against, and the comparison says it does not.</p>
+<p><code>beta</code> not matching is the built-in control: it is genuinely not <code>alpha</code>, in both files. So the loop works. The only difference is one invisible byte.</p>
+<h2 id="the-diagnostic-conceals-itself">The diagnostic conceals itself</h2>
+<p>This is the part that makes it expensive. <code>echo "[$l]"</code> is the right instinct — wrap the value in delimiters so you can see leading or trailing whitespace. It does not work here, because the character you are hunting is a *carriage return*, whose job is to move the cursor back to the start of the line. The closing <code>]</code> is printed on top of the beginning of your own debug message.</p>
+<p>The bytes, which cannot lie:</p>
+<pre><code>$ (while read -r l; do echo "value was [$l]"; break; done &lt; dos.txt) | xxd
+00000000: 7661 6c75 6520 7761 7320 5b61 6c70 6861  value was [alpha
+00000010: 0d5d 0a                                  .].</code></pre>
+<p><code>0d</code> is the carriage return, sitting between <code>alpha</code> and the <code>]</code>. The same line from the Unix file:</p>
+<pre><code>$ (while read -r l; do echo "value was [$l]"; break; done &lt; unix.txt) | xxd
+00000000: 7661 6c75 6520 7761 7320 5b61 6c70 6861  value was [alpha
+00000010: 5d0a                                     ].</code></pre>
+<p>Sixteen bytes identical, then <code>0d 5d 0a</code> against <code>5d 0a</code>. One extra byte, and it is a byte that rewrites the display of the evidence you gathered about it.</p>
+<div class="caja"><p><strong>The delimiter trick fails on the one character it most needs to catch.</strong> <code>[$var]</code> reveals spaces and tabs and reveals nothing about a carriage return, because the carriage return moves the delimiter on top of your own output. The terminal is not showing you the string; it is showing you the result of printing the string.</p></div>
+<h2 id="what-i-expected-to-find-and-did-not">What I expected to find, and did not</h2>
+<p>I went looking for the classic version of this: a shell script saved with CRLF endings failing with <code>$'\r': command not found</code>. <strong>On this machine it does not happen.</strong> The same script, both ways:</p>
+<pre><code>$ printf '#!/bin/bash\necho hello\nexit 0\n'       &gt; unix.sh
+$ printf '#!/bin/bash\r\necho hello\r\nexit 0\r\n' &gt; dos.sh
+$ chmod +x unix.sh dos.sh
+$ bash unix.sh; echo "exit=$?"
+hello
+exit=0
+$ bash dos.sh; echo "exit=$?"
+hello
+exit=0
+$ ./dos.sh; echo "exit=$?"
+hello
+exit=0</code></pre>
+<p>Byte counts confirm the files really do differ — 30 bytes against 33 — and the CRLF one runs clean, directly and via <code>bash</code>, with the shebang carrying a <code>\r</code>. The bash shipped with Git for Windows tolerates carriage returns in scripts.</p>
+<p>So the article is about the case that *does* break, which is the more dangerous one anyway: CRLF in <strong>data</strong>, not in code. A script that fails to start gets fixed in a minute. A script that runs perfectly and silently matches nothing can run for months.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<p><code>file</code> names the problem outright:</p>
+<pre><code>$ file unix.txt dos.txt
+unix.txt: ASCII text
+dos.txt:  ASCII text, with CRLF line terminators</code></pre>
+<p>And <code>cat -A</code> shows every line ending, with <code>^M</code> for the carriage return and <code>$</code> for the newline:</p>
+<pre><code>$ cat -A unix.txt
+alpha$
+beta$
+$ cat -A dos.txt
+alpha^M$
+beta^M$</code></pre>
+<p>Either one is a ten-second answer. Reach for these before reaching for the delimiter trick, which cannot see this.</p>
+<h2 id="three-fixes-each-checked-against-both-files">Three fixes, each checked against both files</h2>
+<p>A fix that only works on the broken file is not a fix — it has to leave the already-correct file alone. All three were run against <code>unix.txt</code> and <code>dos.txt</code>, printing <code>MATCH</code> when the record equals <code>alpha</code>:</p>
+<h3>Strip a trailing CR in the shell</h3>
+<pre><code>$ while read -r l; do l=${l%$'\r'}; ...
+unix.txt   MATCH nomatch(beta)
+dos.txt    MATCH nomatch(beta)</code></pre>
+<p><code>${l%$'\r'}</code> removes one trailing carriage return if present and does nothing if not. Cheapest when you already have the loop.</p>
+<h3>Normalise the stream</h3>
+<pre><code>$ tr -d '\r' &lt; "$f" | while read -r l; do ...
+unix.txt   MATCH nomatch
+dos.txt    MATCH nomatch</code></pre>
+<p>Fixes the whole stream at once rather than each variable. Note it deletes *every* carriage return, not only trailing ones, so do not use it on data where a <code>\r</code> could be meaningful content.</p>
+<h3>Let <code>read</code> treat CR as a separator</h3>
+<pre><code>$ while IFS=$'\r' read -r l _; do ...
+unix.txt   MATCH nomatch
+dos.txt    MATCH nomatch</code></pre>
+<p>No subprocess and no string surgery. The <code>_</code> catches whatever follows the carriage return so it is discarded rather than lost silently.</p>
+<p>All three give <code>MATCH</code> for <code>alpha</code> and no match for <code>beta</code>, in both files. That is the control: they add the missing match without inventing one.</p>
+<h2 id="the-fix-to-think-twice-about">The fix to think twice about</h2>
+<p>The obvious root-cause fix is to stop the carriage returns arriving in the first place, by setting git's line-ending conversion globally:</p>
+<pre><code>git config --global core.autocrlf true</code></pre>
+<p><strong>This is usually the wrong knob.</strong> It is a per-machine setting that rewrites line endings on checkout for every repository you touch, which means the correct behaviour of your checkouts depends on a local configuration that nobody else has and that no clone carries with it. A colleague, a CI runner or a fresh laptop gets different bytes from the same commit, and files that must keep their endings — fixtures, golden files, anything with a checksum committed next to it, shell scripts destined for a Linux container — get converted too.</p>
+<p>The setting that travels with the repository is <code>.gitattributes</code>, which states per path what the endings should be, is committed, and therefore applies to everyone who clones. If you want one rule: put the policy in the repository, not in your own global config.</p>
+<p>And either way, a program that consumes data files should not assume it knows where they came from. The three fixes above cost one line each and make the question moot.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The value compares unequal while printing equal.</strong> There is no value</li></ol>
+<p>inspection that reveals it, because the inspection is rendered by the same terminal the byte is manipulating.</p>
+<ol><li><strong>The standard trick for exactly this class of bug fails here.</strong></li></ol>
+<p><code>echo "[$x]"</code> is what you do to find trailing whitespace, and it is blind to this one character.</p>
+<ol><li><strong>The famous version of the bug is the harmless one.</strong> Everyone has heard of</li></ol>
+<p>CRLF breaking scripts; here that case passed cleanly, and the quiet data case is what actually bites.</p>
+<ol><li><strong>Nothing reports an error.</strong> Exit 0, no warning, a loop that ran over every</li></ol>
+<p>record and matched none of them.</p>
+<p>The general form: <strong>when a comparison disagrees with your eyes, compare bytes.</strong> Any rendering of a string is a transformation of it, and the characters most likely to break a comparison are exactly the ones chosen to be invisible.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU bash 5.2.37, GNU coreutils <code>tr</code> and <code>cat</code>, <code>file</code> and <code>xxd</code> as shipped with Git for Windows, 2026-11-28. All four fixture files are three-line or two-line files created by <code>printf</code> for this page and are named in the text. The claim that <code>bash</code> tolerates CRLF <strong>applies to this bash on this platform only</strong> — it is a Git for Windows behaviour, and a CRLF script is reported elsewhere to fail on other systems, which was not tested here because no other system was used. The <code>core.autocrlf</code> advice is reasoning about a documented setting, not a measurement; the three shell fixes and the detection commands are measured, in both directions, above.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

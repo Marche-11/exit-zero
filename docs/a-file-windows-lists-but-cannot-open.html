@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A file Windows lists but cannot open · Exit Zero</title>
+<meta name="description" content="Git Bash writes a 15-byte file named `nul`. Windows lists its real size, then resolves the name to a device. `copy` reports success and copies 0 bytes.">
+<link rel="canonical" href="https://exit-zero.dev/a-file-windows-lists-but-cannot-open.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="A file Windows lists but cannot open · Exit Zero">
+<meta property="og:description" content="Git Bash writes a 15-byte file named `nul`. Windows lists its real size, then resolves the name to a device. `copy` reports success and copies 0 bytes.">
+<meta property="og:url" content="https://exit-zero.dev/a-file-windows-lists-but-cannot-open.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A file Windows lists but cannot open · Exit Zero">
+<meta name="twitter:description" content="Git Bash writes a 15-byte file named `nul`. Windows lists its real size, then resolves the name to a device. `copy` reports success and copies 0 bytes.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A file Windows lists but cannot open", "description": "Git Bash writes a 15-byte file named `nul`. Windows lists its real size, then resolves the name to a device. `copy` reports success and copies 0 bytes.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/a-file-windows-lists-but-cannot-open.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "A file Windows lists but cannot open"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-silent-part-copy-succeeds-and-copies-nothing">The silent part: <code>copy</code> succeeds and copies nothing</a></li><li><a href="#it-is-not-just-nul-and-the-extension-does-not-save-you">It is not just <code>nul</code>, and the extension does not save you</a></li><li><a href="#even-one-tool-disagrees-with-itself">Even one tool disagrees with itself</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fix">The fix</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>A file Windows lists but cannot open</h1>
+<p class="resumen">A file that every directory listing shows, with the right size, and that no Windows tool can open — because the name is a device. The copy succeeds, reports one file copied, and lands empty.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 6 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>From Git Bash, in an empty directory:</p>
+<pre><code>$ echo 'important data' &gt; nul
+$ echo $?
+0
+$ cat nul
+important data
+$ wc -c &lt; nul
+15</code></pre>
+<p>A real file. Fifteen bytes, readable, exit 0. <code>nul</code> is a reserved device name on Windows, but the POSIX emulation layer Git Bash runs on does not treat it as one, so it created an ordinary file with that name.</p>
+<p>Now the same directory from PowerShell:</p>
+<pre><code>--- Get-ChildItem (enumeration) ---
+nul          15 bytes
+ok.txt       15 bytes
+
+--- open by name ---
+Get-Item nul      -&gt; ItemNotFoundException
+Get-Item ok.txt   -&gt; 15 bytes</code></pre>
+<p>Enumeration finds it and reports the correct size. Opening it by name reports that it does not exist. <code>ok.txt</code>, created in the same directory by the same shell with the same 15 bytes of content, works both ways — that is the control, and it rules out a permissions problem, a path problem or a broken console.</p>
+<h2 id="the-silent-part-copy-succeeds-and-copies-nothing">The silent part: <code>copy</code> succeeds and copies nothing</h2>
+<pre><code>$ cmd /c "copy nul copied.txt &amp; echo exit=%errorlevel%"
+        1 &lt;file(s) copied&gt;
+exit=0</code></pre>
+<pre><code>--- resulting sizes ---
+copied.txt   0 bytes
+nul          15 bytes</code></pre>
+<p><code>copy</code> reported one file copied and exited 0, and left a zero-byte result next to a fifteen-byte source. (The success message itself is in angle brackets because the console on this machine is localised; the byte counts are the part that does not depend on language, and they are verbatim.) <code>copy</code> opened the name, got the null device — which is empty by definition — and faithfully copied all zero bytes of it. Nothing in that transaction is an error from <code>copy</code>'s point of view.</p>
+<p><code>type</code> does the same:</p>
+<pre><code>typed_nul.txt  0 bytes
+typed_ok.txt   15 bytes</code></pre>
+<p>Those are <code>cmd /c "type nul &gt; typed_nul.txt"</code> and the same for <code>ok.txt</code>. The control file produced 15 bytes; the device produced none.</p>
+<div class="caja"><p>A backup, a sync or a build step that walks the directory will <strong>see</strong> this file, with its true size, and then copy zero bytes of it, reporting success. The data is not corrupted and not deleted — it is simply unreachable by its own name, and every tool that asks by name is told something else.</p></div>
+<h2 id="it-is-not-just-nul-and-the-extension-does-not-save-you">It is not just <code>nul</code>, and the extension does not save you</h2>
+<p>Five more names created from Git Bash, then checked from Windows:</p>
+<pre><code>aux        created from bash, 9 bytes
+con        created from bash, 9 bytes
+com1       created from bash, 10 bytes
+nul.txt    created from bash, 13 bytes
+prn        created from bash, 9 bytes</code></pre>
+<pre><code>name       enumerated   open-by-name
+aux        9 bytes      ItemNotFoundException
+con        9 bytes      ItemNotFoundException
+com1       10 bytes     ItemNotFoundException
+nul        15 bytes     ItemNotFoundException
+nul.txt    13 bytes     ItemNotFoundException
+prn        9 bytes      ItemNotFoundException
+ok.txt     15 bytes     15 bytes</code></pre>
+<p>Note <code>nul.txt</code>. Adding an extension does <strong>not</strong> make the name ordinary — the device name is matched on the stem, so <code>nul.txt</code>, <code>nul.log</code> and <code>nul.json</code> are all the device. That is the row most likely to catch a real project, because <code>nul.log</code> is a plausible thing for a program to be told to write to.</p>
+<p><code>ok.txt</code> is the control in that table too, present in every row set and working in both columns.</p>
+<h2 id="even-one-tool-disagrees-with-itself">Even one tool disagrees with itself</h2>
+<p>This one I did not expect, and I re-measured it before believing it. Two ways of listing the same file with the same cmdlet:</p>
+<pre><code>--- unfiltered enumeration ---
+nul      15 bytes
+ok.txt   15 bytes
+--- same two via -Filter (one call each) ---
+-Filter nul      -&gt; 0 bytes
+-Filter ok.txt   -&gt; 15 bytes</code></pre>
+<p><code>Get-ChildItem</code> without <code>-Filter</code> reports 15 bytes. <code>Get-ChildItem -Filter nul</code> reports <strong>0</strong>. Same cmdlet, same directory, same file, two sizes — and <code>ok.txt</code> returns 15 both ways, so <code>-Filter</code> is not simply broken.</p>
+<p>The first time I saw the <code>0</code> I had <code>-Filter</code> in the command and nearly wrote down that the file had been truncated. It had not. The lesson is the one this site keeps arriving at: when a surprising number appears, suspect the instrument before the subject.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<p>Any file in a tree whose stem is a reserved device name:</p>
+<pre><code>$ ls -1 | grep -iE '^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$'
+aux
+com1
+con
+nul
+nul.txt
+prn</code></pre>
+<p>Case-insensitive because the match is case-insensitive, and the <code>(\..*)?$</code> tail is what catches <code>nul.txt</code>. For a whole repository, swap <code>ls -1</code> for <code>git ls-files</code>, which reads the index and so answers for every path that will land on someone else's machine:</p>
+<pre><code>git ls-files | grep -iE '(^|/)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$'</code></pre>
+<p>That one command is worth running once against any repository that gets cloned on Windows.</p>
+<h2 id="the-fix">The fix</h2>
+<h3>Rename the file</h3>
+<p>There is no flag, no setting and no configuration that makes <code>nul</code> an ordinary name to Windows tools. The only real fix is a different name. From Git Bash, which can address the file:</p>
+<pre><code>mv nul data.txt</code></pre>
+<p>Do this from the POSIX side, because that is the side that can open it. From Windows, the file you are trying to rename cannot be opened by name.</p>
+<h3>What not to reach for</h3>
+<p>The <code>\\?\</code> prefix is the documented way to bypass Win32 path parsing, and it is widely suggested for exactly this. <strong>It did not work here.</strong> Asking PowerShell for the file through that prefix failed the same way the plain name did, so it is not the escape hatch it is reputed to be in this situation — at least not through <code>Get-Content</code>. I am not going to recommend a workaround I watched fail.</p>
+<p>More importantly, even a prefix that *did* work would be the wrong answer. It would let your one tool reach the file while leaving every other tool on the machine — the backup agent, the installer, the archive step, the colleague's file manager — still unable to. A path that only works when quoted a special way is not a fixed file. Rename it.</p>
+<h3>Stop producing them</h3>
+<p>The names come from somewhere: a script deriving a filename from a hostname, a device, a log category, or a user-supplied string. If a program builds filenames from data, the reserved set belongs in whatever sanitises that data, next to the slash and the colon.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The size is right, so the file looks fine.</strong> This is not a missing file</li></ol>
+<p>or a zero-byte file. Enumeration reports 15 bytes, which is the correct answer, from the one layer that is not lying.</p>
+<ol><li><strong>Reading it reports success.</strong> <code>copy</code> says "1 file(s) copied" and exits 0.</li></ol>
+<p><code>type</code> writes an empty file and exits 0.</p>
+<ol><li><strong>Two shells on one machine disagree about whether the file exists.</strong> Git</li></ol>
+<p>Bash reads it fine; every Windows tool resolves the name elsewhere.</p>
+<ol><li>**One cmdlet disagrees with itself depending on an unrelated-looking</li></ol>
+<p>flag.**</p>
+<ol><li><strong>The extension form is the trap.</strong> <code>nul.log</code> reads as an ordinary</li></ol>
+<p>filename to anyone reviewing the code.</p>
+<p>The general form: <strong>a name is resolved by whoever is doing the opening, not by whoever did the writing.</strong> Two layers on this machine resolve the same string differently, and the directory listing is produced by the layer that agrees with you.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11 Home 10.0.26200 (NTFS), Git Bash <code>MSYSTEM=MINGW64</code> for the POSIX side, Windows PowerShell 5.1 and <code>cmd.exe</code> for the Windows side, 2026-11-28. Every file involved was created by <code>printf</code> or <code>echo</code> in one throwaway scratch directory for this page and is named in the text; <code>ok.txt</code> is present as a control in each measurement. This installation's consoles are localised, so PowerShell errors are reported by exception type and <code>cmd</code>'s success message is described rather than quoted — the byte counts, exit codes and exception types are language-independent and are verbatim. The <code>\\?\</code> result is a single negative observation through <code>Get-Content</code> on this machine and is <strong>not</strong> a general claim about that prefix — other APIs may well behave differently, and none were tested. No claim is made about other Windows versions or filesystems; only this one was used.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

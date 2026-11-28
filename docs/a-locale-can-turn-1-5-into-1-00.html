@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A locale can turn 1.5 into 1,00 · Exit Zero</title>
+<meta name="description" content="`printf &#x27;%.2f&#x27; 1.5` prints `1,00` under a comma-decimal locale. The warning goes to stderr, the wrong number goes to stdout, and awk disagrees with printf.">
+<link rel="canonical" href="https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="A locale can turn 1.5 into 1,00 · Exit Zero">
+<meta property="og:description" content="`printf &#x27;%.2f&#x27; 1.5` prints `1,00` under a comma-decimal locale. The warning goes to stderr, the wrong number goes to stdout, and awk disagrees with printf.">
+<meta property="og:url" content="https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A locale can turn 1.5 into 1,00 · Exit Zero">
+<meta name="twitter:description" content="`printf &#x27;%.2f&#x27; 1.5` prints `1,00` under a comma-decimal locale. The warning goes to stderr, the wrong number goes to stdout, and awk disagrees with printf.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A locale can turn 1.5 into 1,00", "description": "`printf '%.2f' 1.5` prints `1,00` under a comma-decimal locale. The warning goes to stderr, the wrong number goes to stdout, and awk disagrees with printf.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "A locale can turn 1.5 into 1,00"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-warning-and-the-wrong-answer-go-to-different-places">The warning and the wrong answer go to different places</a></li><li><a href="#awk-disagrees-with-printf-on-the-same-machine"><code>awk</code> disagrees with <code>printf</code> on the same machine</a></li><li><a href="#the-control-integers-are-untouched">The control: integers are untouched</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fix-and-the-fix-most-people-reach-for-instead">The fix, and the fix most people reach for instead</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>A locale can turn 1.5 into 1,00</h1>
+<p class="resumen">Not <code>1,50</code> — <code>1,00</code>. The value is wrong, not merely punctuated differently, and the complaint about it is written to the stream your script discards while the wrong number is written to the stream your script keeps.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 6 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ for L in C C.UTF-8 en_US.utf8 de_DE.utf8 fr_FR.utf8; do \
+    printf "LC_ALL=%-12s " "$L"; LC_ALL=$L printf '%.2f\n' 1.5; done
+LC_ALL=C            1.50
+LC_ALL=C.UTF-8      1.50
+LC_ALL=en_US.utf8   1.50
+LC_ALL=de_DE.utf8   /usr/bin/bash: line 1: printf: 1.5: invalid number
+1,00
+LC_ALL=fr_FR.utf8   /usr/bin/bash: line 1: printf: 1.5: invalid number
+1,00</code></pre>
+<p>Look carefully at what came out. Not <code>1,50</code>. <strong><code>1,00</code>.</strong></p>
+<p>In a locale whose decimal separator is a comma, the literal <code>1.5</code> is not a valid number. <code>printf</code> parses what it can — the <code>1</code> — stops at the <code>.</code>, complains, and formats the <code>1</code>. The output is not the same value with different punctuation; it is a different value, 33% smaller, wearing a separator that will also break whatever parses it next.</p>
+<h2 id="the-warning-and-the-wrong-answer-go-to-different-places">The warning and the wrong answer go to different places</h2>
+<p>This is the mechanism that makes it survive. The complaint is on stderr. The wrong number is on stdout. A script captures stdout:</p>
+<pre><code>$ for L in C de_DE.utf8; do \
+    v=$(LC_ALL=$L printf '%.2f' 1.5 2&gt;/dev/null); \
+    printf "LC_ALL=%-12s captured=[%s] exit=%s\n" "$L" "$v" "$?"; done
+LC_ALL=C            captured=[1.50] exit=0
+LC_ALL=de_DE.utf8   captured=[1,00] exit=1</code></pre>
+<p><code>1,00</code> is now in a variable, and the sentence explaining why is gone.</p>
+<p>In fairness to <code>printf</code>, and this is worth saying plainly: <strong>the exit status is 1.</strong> This is not a silent failure in the strictest sense, and a script with <code>set -e</code> or an explicit check would catch it. It is silent in the way that matters in practice — nobody checks <code>$?</code> on a <code>printf</code>, and the thing that reaches the next stage is a plausible-looking number.</p>
+<h2 id="awk-disagrees-with-printf-on-the-same-machine"><code>awk</code> disagrees with <code>printf</code> on the same machine</h2>
+<p>Here is where my expectation was wrong. I assumed any C-library <code>printf</code> would behave the same way, so <code>awk</code> would too. <strong>It does not:</strong></p>
+<pre><code>$ for L in C de_DE.utf8 fr_FR.utf8; do printf "LC_ALL=%-12s " "$L"; \
+    echo "3" | LC_ALL=$L awk '{printf "%.2f\n", $1/2}'; done
+LC_ALL=C            1.50
+LC_ALL=de_DE.utf8   1.50
+LC_ALL=fr_FR.utf8   1.50</code></pre>
+<p><code>awk</code> gives <code>1.50</code> in every locale, including the ones where shell <code>printf</code> gave <code>1,00</code>. That is a deliberate choice rather than an accident, and asking for the other behaviour proves it:</p>
+<pre><code>$ for L in C de_DE.utf8; do printf "LC_ALL=%-12s " "$L"; \
+    echo "3" | LC_ALL=$L awk --use-lc-numeric '{printf "%.2f\n", $1/2}'; done
+LC_ALL=C            1.50
+LC_ALL=de_DE.utf8   1,50</code></pre>
+<p>With <code>--use-lc-numeric</code> it produces <code>1,50</code> — note, <code>1,50</code> and not <code>1,00</code>, because here the number came from arithmetic rather than from parsing a string with a period in it. So <code>awk</code> has the capability, keeps it switched off by default for output, and is right to.</p>
+<div class="caja"><p>Two tools in the same pipeline, on the same machine, in the same locale, disagree about what a decimal number looks like. <strong>A pipeline is not in one locale; it is in as many conventions as it has programs.</strong></p></div>
+<h2 id="the-control-integers-are-untouched">The control: integers are untouched</h2>
+<p>If the locale broke everything numeric, the bug would be obvious and would be found immediately. It does not:</p>
+<pre><code>$ for L in C de_DE.utf8; do printf "LC_ALL=%-12s " "$L"; \
+    LC_ALL=$L printf '%d\n' 1500; done
+LC_ALL=C            1500
+LC_ALL=de_DE.utf8   1500</code></pre>
+<p>Identical. So the environment is not generally hostile, the shell is not broken, and <code>printf</code> works — which is exactly why a test suite full of integer assertions passes while the one price field goes wrong.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<pre><code>printf '%.1f\n' 1.5</code></pre>
+<p>If that prints <code>1,5</code> or <code>1,0</code>, every decimal number this shell formats is suspect. And to see which setting is responsible:</p>
+<pre><code>$ locale
+LANG=
+LC_CTYPE="C.UTF-8"
+LC_NUMERIC="C.UTF-8"
+LC_TIME="C.UTF-8"</code></pre>
+<p><code>LC_NUMERIC</code> is the one that governs the decimal separator. It is worth checking on any machine that formats numbers for a file rather than for a person — a CI runner, a container, a cron environment, a colleague's laptop in another country.</p>
+<h2 id="the-fix-and-the-fix-most-people-reach-for-instead">The fix, and the fix most people reach for instead</h2>
+<h3>The blunt one: <code>LC_ALL=C</code></h3>
+<p>It does fix the number:</p>
+<pre><code>LC_ALL=C   printf -&gt; 1.50</code></pre>
+<p>And it breaks text handling in the same breath. Using the fixture from <a href="/a-case-sensitive-zero-is-not-evidence-of-absence.html" rel="noopener">the note on case-sensitive searches</a>, which contains the lowercase accented string <code>münchen</code>:</p>
+<pre><code>LC_ALL=C   grep -ci MÜNCHEN -&gt; 0</code></pre>
+<p>Zero. In the C locale <code>grep -i</code> will not fold <code>Ü</code> to <code>ü</code>, because a single-byte locale cannot case-fold a two-byte character. So <code>LC_ALL=C</code> trades a number bug for a search bug, and the search bug is the quieter of the two.</p>
+<h3>The targeted one: <code>LC_NUMERIC=C</code></h3>
+<p>Set only the category that is actually the problem, and leave text handling alone:</p>
+<pre><code>LANG=de_DE.utf8 LC_NUMERIC=C  printf -&gt; 1.50
+LANG=de_DE.utf8 LC_NUMERIC=C  grep -ci MÜNCHEN -&gt; 1</code></pre>
+<p>Both correct. The number formats with a period <strong>and</strong> the accented search still folds. That is the whole difference between the two fixes, measured side by side:</p>
+<table><thead><tr><th>setting</th><th><code>printf '%.2f' 1.5</code></th><th><code>grep -ci MÜNCHEN</code></th></tr></thead><tbody><tr><td>locale as inherited (<code>de_DE.utf8</code>)</td><td><strong>1,00</strong></td><td>1</td></tr><tr><td><code>LC_ALL=C</code></td><td>1.50</td><td><strong>0</strong></td></tr><tr><td><code>LANG=de_DE.utf8 LC_NUMERIC=C</code></td><td>1.50</td><td>1</td></tr></tbody></table>
+<p>Only the last row is right in both columns.</p>
+<p><code>LC_ALL</code> is a sledgehammer by design — it overrides every category at once, which is useful for getting reproducible output from one command and wrong as a standing setting. If a script needs machine-readable numbers, it wants <code>LC_NUMERIC=C</code>, not <code>LC_ALL=C</code>.</p>
+<h3>Better still: do not format numbers by locale at all</h3>
+<p>If the number is going into a file, a URL, JSON or a database, it is not being formatted for a reader and should not be subject to a reader's conventions. Keeping the data in a period-decimal form end to end, and applying locale formatting only at the point where a human sees it, removes the category of bug rather than configuring around it.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The value changes, not just the punctuation.</strong> <code>1,50</code> would be a</li></ol>
+<p>formatting annoyance. <code>1,00</code> is wrong data.</p>
+<ol><li><strong>The explanation and the result go to different streams.</strong> Scripts keep</li></ol>
+<p>stdout and throw away stderr, and the wrong answer is on stdout.</p>
+<ol><li><strong>Integers are fine</strong>, so most of a test suite passes.</li><li><strong>Two standard tools disagree</strong>, so a pipeline's behaviour depends on which</li></ol>
+<p>program happens to do the formatting.</p>
+<ol><li><strong>The obvious fix makes a different thing worse</strong>, and quietly: <code>LC_ALL=C</code></li></ol>
+<p>is the first thing anyone reaches for and it silently disables non-ASCII case folding.</p>
+<p>The general form: <strong>the environment is an input.</strong> A program that reads nothing but its arguments still reads the locale, and the locale is set by whoever started the process — which, on a build machine, is nobody you can ask.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU bash 5.2.37 (its builtin <code>printf</code>), GNU awk, GNU grep 3.0, all as shipped with Git for Windows, 2026-11-28. The inherited locale on this machine is <code>LC_NUMERIC="C.UTF-8"</code>, so none of this is the default here — every comma-decimal result above was produced by setting the locale explicitly on the command, which is what makes it a measurement of the locale rather than of the machine. The locales <code>de_DE.utf8</code>, <code>fr_FR.utf8</code> and <code>en_US.utf8</code> were confirmed present in <code>locale -a</code>; a machine without them will not reproduce these rows. The <code>grep</code> fixture is the 80-byte file built for the case-sensitivity note and described there. No claim is made about other <code>printf</code> implementations, other <code>awk</code> implementations, or <code>/usr/bin/printf</code> as distinct from the bash builtin — only what is quoted above was run.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

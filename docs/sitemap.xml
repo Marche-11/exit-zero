@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://exit-zero.dev/</loc><lastmod>2026-11-27</lastmod></url>
+<url><loc>https://exit-zero.dev/</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/a-file-windows-lists-but-cannot-open.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/a-case-only-rename-is-invisible-to-git-status.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/wc-l-counts-newlines-not-lines.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/pgrep-f-matches-the-shell-that-called-it.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/a-pinned-cpu-does-not-keep-a-codespace-alive.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/a-count-equal-to-the-page-size-is-not-a-total.html</loc><lastmod>2026-11-27</lastmod></url>
 <url><loc>https://exit-zero.dev/a-case-sensitive-zero-is-not-evidence-of-absence.html</loc><lastmod>2026-11-27</lastmod></url>
-<url><loc>https://exit-zero.dev/about.html</loc><lastmod>2026-11-27</lastmod><priority>0.3</priority></url>
-<url><loc>https://exit-zero.dev/privacy.html</loc><lastmod>2026-11-27</lastmod><priority>0.3</priority></url>
+<url><loc>https://exit-zero.dev/about.html</loc><lastmod>2026-11-28</lastmod><priority>0.3</priority></url>
+<url><loc>https://exit-zero.dev/privacy.html</loc><lastmod>2026-11-28</lastmod><priority>0.3</priority></url>
 </urlset>
