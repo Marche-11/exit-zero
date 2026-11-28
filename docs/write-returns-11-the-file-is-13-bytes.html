@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>write() returns 11, the file is 13 bytes · Exit Zero</title>
+<meta name="description" content="Python&#x27;s default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.">
+<link rel="canonical" href="https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="write() returns 11, the file is 13 bytes · Exit Zero">
+<meta property="og:description" content="Python&#x27;s default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.">
+<meta property="og:url" content="https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="write() returns 11, the file is 13 bytes · Exit Zero">
+<meta name="twitter:description" content="Python&#x27;s default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "write() returns 11, the file is 13 bytes", "description": "Python's default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "write() returns 11, the file is 13 bytes"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#why-the-program-cannot-notice">Why the program cannot notice</a></li><li><a href="#what-actually-notices-the-checksum">What actually notices: the checksum</a></li><li><a href="#the-control-it-is-only-the-newlines">The control: it is only the newlines</a></li><li><a href="#choosing-the-behaviour-measured">Choosing the behaviour, measured</a></li><li><a href="#the-fix-to-avoid">The fix to avoid</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>write() returns 11, the file is 13 bytes</h1>
+<p class="resumen">The function tells you it wrote eleven, the filesystem says thirteen, and reading the file back returns exactly the eleven characters you started with — so the program cannot detect its own translation. The checksum is the only thing that notices.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 5 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ python -c "..."
+write() returned      : 11 (characters, not bytes)
+os.path.getsize       : 13 bytes
+read back in TEXT mode: 'alpha\nbeta\n' 11 characters
+round-trip equal?     : True
+read back in BINARY   : b'alpha\r\nbeta\r\n' 13 bytes</code></pre>
+<p>The string written was <code>'alpha\nbeta\n'</code>, eleven characters. <code>write()</code> returned <code>11</code>. The file is <code>13</code> bytes. Reading it back gives the original eleven characters and the round-trip comparison is <code>True</code>.</p>
+<p>Every number the program can see is consistent. The file on disk is not the file the program thinks it wrote.</p>
+<h2 id="why-the-program-cannot-notice">Why the program cannot notice</h2>
+<p>Python's text mode translates on the way out *and* on the way back in. Writing <code>\n</code> emits the platform line separator — <code>\r\n</code> here — and reading translates <code>\r\n</code> back to <code>\n</code>. The two translations cancel, so any check written in Python agrees with itself:</p>
+<table><thead><tr><th>what you ask</th><th>what you get</th></tr></thead><tbody><tr><td><code>write('alpha\nbeta\n')</code> returns</td><td><code>11</code></td></tr><tr><td><code>os.path.getsize</code></td><td><code>13</code></td></tr><tr><td><code>open(f).read()</code></td><td><code>'alpha\nbeta\n'</code></td></tr><tr><td><code>open(f).read() == original</code></td><td><code>True</code></td></tr><tr><td><code>open(f,'rb').read()</code></td><td><code>b'alpha\r\nbeta\r\n'</code></td></tr></tbody></table>
+<p>Only the last row tells the truth, and it is the one row nobody writes in a test.</p>
+<div class="caja"><p><strong>The round-trip test is the obvious check and it passes.</strong> Write it, read it, compare — green. A unit test built that way cannot distinguish a file that is correct from a file that is two bytes longer on one platform, because the translation is applied symmetrically.</p></div>
+<h2 id="what-actually-notices-the-checksum">What actually notices: the checksum</h2>
+<pre><code>the string in memory: 11 characters
+text mode (default)  -&gt; 13 bytes on disk  sha256=98ab4d3aeab1e120
+newline=''           -&gt; 11 bytes on disk  sha256=e49c81e2d2f84e25
+binary mode          -&gt; 11 bytes on disk  sha256=e49c81e2d2f84e25</code></pre>
+<p>Same program, same string, three ways of opening the file, two different files. <code>newline=''</code> and binary mode produce byte-identical output; the default does not.</p>
+<p>This is the form the bug usually arrives in: a committed expected-output file, a golden test, a published hash, an ETag, a signature, a <code>diff</code> against a fixture generated on a different machine. The program is correct, the test compares bytes, and the test fails on one platform only.</p>
+<p>And the shell can see what Python cannot:</p>
+<pre><code>$ for f in text.txt newline.txt binary.txt; do printf "%-12s %2s bytes  " "$f" "$(wc -c &lt; $f)"; file -b $f; done
+text.txt     13 bytes  ASCII text, with CRLF line terminators
+newline.txt  11 bytes  ASCII text
+binary.txt   11 bytes  ASCII text</code></pre>
+<h2 id="the-control-it-is-only-the-newlines">The control: it is only the newlines</h2>
+<p>If text mode mangled the content generally, this would be obvious. It does not touch anything else:</p>
+<pre><code>$ python -c "io.open('nonl.txt','w').write('alpha')"
+no newline in the string -&gt;  5 bytes for a 5-character string</code></pre>
+<p>Five characters, five bytes. So the machinery is not adding bytes at random — it rewrites exactly the newlines, which is why a program whose test data happens to have no line breaks passes everywhere and the same program with a multi-line fixture does not.</p>
+<h2 id="choosing-the-behaviour-measured">Choosing the behaviour, measured</h2>
+<p>The <code>newline</code> argument controls it completely:</p>
+<pre><code>  newline=None     -&gt; 13 bytes  b'alpha\r\nbeta\r\n'
+  newline=''       -&gt; 11 bytes  b'alpha\nbeta\n'
+  newline='\n'     -&gt; 11 bytes  b'alpha\nbeta\n'
+  newline='\r\n'   -&gt; 13 bytes  b'alpha\r\nbeta\r\n'</code></pre>
+<p><code>None</code> is the default and the only one of the four whose output depends on which machine you ran it on. The other three produce the same bytes everywhere.</p>
+<ul><li><code>newline='\n'</code> — say what you mean: always LF. The right default for</li></ul>
+<p>anything a hash, a diff or a Linux consumer will see.</p>
+<ul><li><code>newline=''</code> — no translation in either direction. What the <code>csv</code> module</li></ul>
+<p>documents you should use, because the module emits its own line endings.</p>
+<ul><li><code>newline='\r\n'</code> — deliberately CRLF, on every platform, for a format that</li></ul>
+<p>requires it.</p>
+<h2 id="the-fix-to-avoid">The fix to avoid</h2>
+<p>The tempting repair, once you discover stray <code>\r</code> bytes, is to clean up afterwards:</p>
+<pre><code>text = raw.decode().replace('\r\n', '\n')</code></pre>
+<p><strong>This is lossy, and it is lossy quietly.</strong> It cannot distinguish a carriage return that was a line ending from one that was data:</p>
+<pre><code>  bytes written (exact, newline='') : b'col1,col2\r\nvalue with a bare CR \r here\r\n'
+  after blanket .replace(CRLF,LF)   : 'col1,col2\nvalue with a bare CR \r here\n'
+  bare CR inside the field survived : True</code></pre>
+<p>The line terminators were rewritten and the carriage return inside the field was left alone — which happens to be right here and is right only by accident. A <code>\r\n</code> *inside* a quoted CSV field, which is legal and common in exported data, would have been silently altered. The replacement has no way to know which is which, because by the time it runs the distinction is gone.</p>
+<p>Set <code>newline=</code> at the point of writing, where the information still exists. Repairing bytes afterwards is guessing.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<pre><code>file yourfile.txt</code></pre>
+<p><code>ASCII text, with CRLF line terminators</code> is the answer. Or compare the two numbers the program itself can produce:</p>
+<pre><code>n = f.write(data)
+print(n, os.path.getsize(path))</code></pre>
+<p>If those differ, text mode is rewriting your newlines, and the difference is exactly the number of line breaks.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The function's return value disagrees with the file it created.</strong> <code>11</code></li></ol>
+<p>against <code>13</code>, with no error.</p>
+<ol><li><strong>The obvious test passes.</strong> Write, read, compare returns <code>True</code>, because</li></ol>
+<p>both directions are translated.</p>
+<ol><li><strong>It is platform-dependent, so it is invisible where it is developed.</strong></li></ol>
+<p>Whoever wrote the code on Linux will never see it; whoever runs it on Windows gets different bytes from the same source.</p>
+<ol><li><strong>The failure surfaces far away</strong> — in a checksum, a signature or a diff —</li></ol>
+<p>and points at the comparison rather than at the write.</p>
+<ol><li><strong>The instinctive fix destroys information</strong>, and the data it corrupts is</li></ol>
+<p>the data that legitimately contained a carriage return.</p>
+<p>The general form: <strong>a count is only meaningful with its unit.</strong> <code>write()</code> returns characters, <code>getsize</code> returns bytes, and on a platform where those differ, code that treats them as the same number is wrong without ever being told.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Python 3.14 run as <code>python -I</code> with nothing but the standard library, Git Bash <code>MSYSTEM=MINGW64</code> for <code>wc</code> and <code>file</code>, 2026-11-28. All files are small fixtures written by the quoted snippets into a scratch directory for this page. SHA-256 digests are truncated to their first 16 hex characters for display; the full digests differ in the same way. The claim that <code>newline=None</code> emits <code>\r\n</code> is a measurement <strong>of this platform</strong> — on Linux the same default emits <code>\n</code> and the problem does not arise, which is the entire reason it is hard to find. The <code>csv</code> module recommendation is from Python's documentation, not something measured here.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

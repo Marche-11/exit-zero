@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://exit-zero.dev/</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/chmod-exits-0-and-sets-another-mode.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/a-trailing-carriage-return-hides-inside-the-value.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/a-locale-can-turn-1-5-into-1-00.html</loc><lastmod>2026-11-28</lastmod></url>

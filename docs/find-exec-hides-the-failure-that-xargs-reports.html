@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>find -exec hides the failure that xargs reports · Exit Zero</title>
+<meta name="description" content="`find -exec false \;` exits 0. The same work with `-exec false {} +` exits 1 and through `xargs` exits 123. One character of syntax decides.">
+<link rel="canonical" href="https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="find -exec hides the failure that xargs reports · Exit Zero">
+<meta property="og:description" content="`find -exec false \;` exits 0. The same work with `-exec false {} +` exits 1 and through `xargs` exits 123. One character of syntax decides.">
+<meta property="og:url" content="https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="find -exec hides the failure that xargs reports · Exit Zero">
+<meta name="twitter:description" content="`find -exec false \;` exits 0. The same work with `-exec false {} +` exits 1 and through `xargs` exits 123. One character of syntax decides.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "find -exec hides the failure that xargs reports", "description": "`find -exec false \\;` exits 0. The same work with `-exec false {} +` exits 1 and through `xargs` exits 123. One character of syntax decides.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "find -exec hides the failure that xargs reports"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-same-work-two-other-ways">The same work, two other ways</a></li><li><a href="#the-controls">The controls</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fixes">The fixes</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>find -exec hides the failure that xargs reports</h1>
+<p class="resumen">Three idiomatic ways to run a command over every file <code>find</code> locates. Two of them report that the command failed on every single file; the one almost everyone writes reports success.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 5 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>Three files, and a command that cannot succeed:</p>
+<pre><code>$ find . -name '*.txt' -exec false \;
+find exit=0</code></pre>
+<p><code>false</code> ran three times and failed three times. <code>find</code> exited 0.</p>
+<p>It is not that the status was lost in translation — an explicit code is discarded just as completely:</p>
+<pre><code>$ find . -name '*.txt' -exec sh -c 'exit 3' \;
+find exit=0</code></pre>
+<h2 id="the-same-work-two-other-ways">The same work, two other ways</h2>
+<p>This is the part worth knowing, because the alternatives are not exotic — they are the two other forms everybody already uses, and both of them tell you:</p>
+<pre><code>$ find . -name '*.txt' -exec false {} +
+find exit=1</code></pre>
+<pre><code>$ find . -name '*.txt' -print0 | xargs -0 -n1 false
+xargs pipeline exit=123</code></pre>
+<p><code>-exec ... +</code> exits 1. <code>xargs</code> exits 123, its documented "a command exited non-zero" status. The <code>\;</code> form exits 0.</p>
+<p>The difference between the first and second is one character. <code>\;</code> runs the command once per file; <code>+</code> batches the arguments. People choose between them on performance grounds, if they think about it at all, and that choice silently decides whether failures are reported.</p>
+<table><thead><tr><th>form</th><th>runs command</th><th>exit status on total failure</th></tr></thead><tbody><tr><td><code>-exec cmd \;</code></td><td>once per file</td><td><strong>0</strong></td></tr><tr><td><code>-exec cmd {} +</code></td><td>batched</td><td>1</td></tr><tr><td><code>| xargs -n1 cmd</code></td><td>once per file</td><td>123</td></tr></tbody></table>
+<p>The first row is the common one. It is the only row that lies.</p>
+<div class="caja"><p>Two ways of writing the same loop, differing by one character, disagree about whether a hundred consecutive failures are worth mentioning. Choosing the form for speed also chose your error handling.</p></div>
+<h2 id="the-controls">The controls</h2>
+<p>A status of 0 means nothing unless this <code>find</code> is capable of returning something else, and unless the comparison tools are capable of returning 0.</p>
+<p><code>find</code> does report its own problems:</p>
+<pre><code>$ find ./nonexistent-dir -name '*.txt'
+find: './nonexistent-dir': No such file or directory
+find exit=1</code></pre>
+<p>So the exit status is live — <code>find</code> uses it for things <code>find</code> considers its business, which is locating files, not the fate of what it launched.</p>
+<p>And the alternatives are not simply always-nonzero:</p>
+<pre><code>$ find . -name '*.txt' -exec true \;
+find exit=0
+$ find . -name '*.txt' -print0 | xargs -0 -n1 true
+xargs exit=0</code></pre>
+<p>Both 0 when the command succeeds. So <code>1</code> and <code>123</code> above are real discriminations between a working command and a failing one.</p>
+<p>One more, worth showing because it is the trap in the <code>xargs</code> form:</p>
+<pre><code>$ find . -name '*.txt' -print0 | xargs -0 -n1 false
+PIPESTATUS=0 123</code></pre>
+<p><code>find</code> contributed <code>0</code> and <code>xargs</code> contributed <code>123</code>. In a pipeline the shell's <code>$?</code> is the last stage's, which here is the one you want — but that is luck of ordering, not a guarantee. Put anything after <code>xargs</code> and the 123 disappears, for <a href="/a-pipelines-exit-status-hides-the-failure.html" rel="noopener">the reason set out separately</a>.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<pre><code>find . -name '*.txt' -exec false \; ; echo $?</code></pre>
+<p>If that prints <code>0</code> on your system, your <code>find</code> behaves the way described here, and any <code>-exec ... \;</code> in your scripts is running without error reporting. Swap <code>false</code> for the command you actually care about and compare the two forms.</p>
+<p>A quick audit of a repository for the risky form:</p>
+<pre><code>grep -rn -- '-exec' . | grep -v '+\s*$'</code></pre>
+<p>Not exhaustive — it misses multi-line commands and finds false positives in prose — but it puts the candidates in front of you in one line.</p>
+<h2 id="the-fixes">The fixes</h2>
+<h3>Use <code>+</code> when you can</h3>
+<pre><code>find . -name '*.txt' -exec cmd {} +</code></pre>
+<p>Measured above as exiting 1 when the command fails. It is also faster, because it launches far fewer processes. The constraint is that the command must accept many arguments at once, which rules it out for anything taking exactly one file.</p>
+<h3>Use <code>xargs</code> when you need one invocation per file</h3>
+<pre><code>find . -print0 | xargs -0 -n1 cmd</code></pre>
+<p>Exits 123 if any invocation failed. Use <code>-print0</code> and <code>-0</code> together, always: without them, a filename containing a space becomes two arguments, which is a much bigger problem than the one this page is about.</p>
+<h3>Make the failure explicit inside <code>-exec</code></h3>
+<p>If you are stuck with <code>\;</code>, say what should happen on failure rather than leaving it to <code>find</code>:</p>
+<pre><code>find . -name '*.txt' -exec sh -c 'cmd "$1" || exit 255' _ {} \;</code></pre>
+<p><code>find</code> treats exit status 255 from <code>-exec</code> as a reason to stop, so this converts "failed quietly on every file" into "stopped at the first failure". Choose deliberately between stopping and continuing — but choose.</p>
+<h3>The fix to avoid</h3>
+<p>Do not reach for <code>set -e</code> and consider it handled. <code>set -e</code> acts on the exit status of the commands in your script, and the exit status <code>find</code> hands it is <code>0</code>. The failing command is not a command in your script; it is a child of <code>find</code>, and <code>find</code> already decided not to tell anyone. This is the same shape as a pipeline swallowing its producer's status: the safety flag is reading a number that has already been discarded upstream.</p>
+<p>Likewise, do not wrap it in <code>if find ... ; then echo ok; fi</code>. That tests the same <code>0</code>.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The status is 0 after total failure.</strong> Not a partial success, not a</li></ol>
+<p>warning count — every invocation failed and the result was success.</p>
+<ol><li><strong>Two near-identical forms disagree</strong>, and the thing that distinguishes them</li></ol>
+<p>is normally chosen for performance.</p>
+<ol><li><strong>The safety mechanism does not apply.</strong> <code>set -e</code> sees <code>find</code>'s status, and</li></ol>
+<p><code>find</code>'s status is fine.</p>
+<ol><li><strong>It is defensible behaviour.</strong> <code>find</code>'s job is to find; POSIX does not</li></ol>
+<p>require it to adopt its children's statuses. Nothing is broken, which is why nothing will be fixed.</p>
+<p>The general form: <strong>a tool that launches other tools has to decide whether their failures are its failures, and that decision is rarely the one you assumed.</strong> Check it, per tool, with a command that cannot possibly succeed.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU <code>find</code> and GNU <code>xargs</code> as shipped with Git for Windows, GNU bash 5.2.37, 2026-11-28. The fixture is three empty files created with <code>touch</code> in a scratch directory. <code>false</code> and <code>true</code> are used as the payload precisely because their behaviour is not in question. The <code>255</code> behaviour of <code>-exec</code> is documented GNU <code>find</code> behaviour and was <strong>not</strong> measured here; everything in the table and the control blocks was. No claim is made about BSD or macOS <code>find</code>, which were not available.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

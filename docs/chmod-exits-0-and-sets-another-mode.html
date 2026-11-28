@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>chmod exits 0 and sets a mode you did not ask for · Exit Zero</title>
+<meta name="description" content="Eleven different modes requested, every one exit 0, two modes actually produced. `chmod 600` lands on 644, and `stat` confirms the mode chmod chose.">
+<link rel="canonical" href="https://exit-zero.dev/chmod-exits-0-and-sets-another-mode.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="chmod exits 0 and sets a mode you did not ask for · Exit Zero">
+<meta property="og:description" content="Eleven different modes requested, every one exit 0, two modes actually produced. `chmod 600` lands on 644, and `stat` confirms the mode chmod chose.">
+<meta property="og:url" content="https://exit-zero.dev/chmod-exits-0-and-sets-another-mode.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="chmod exits 0 and sets a mode you did not ask for · Exit Zero">
+<meta name="twitter:description" content="Eleven different modes requested, every one exit 0, two modes actually produced. `chmod 600` lands on 644, and `stat` confirms the mode chmod chose.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "chmod exits 0 and sets a mode you did not ask for", "description": "Eleven different modes requested, every one exit 0, two modes actually produced. `chmod 600` lands on 644, and `stat` confirms the mode chmod chose.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/chmod-exits-0-and-sets-another-mode.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "chmod exits 0 and sets a mode you did not ask for"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#it-is-worse-on-anything-executable">It is worse on anything executable</a></li><li><a href="#why-verifying-it-does-not-help">Why verifying it does not help</a></li><li><a href="#the-control-chmod-is-not-broken-and-neither-is-stat">The control: <code>chmod</code> is not broken, and neither is <code>stat</code></a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fix-and-the-one-to-avoid">The fix, and the one to avoid</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>chmod exits 0 and sets a mode you did not ask for</h1>
+<p class="resumen">Every request succeeds and almost none of them is honoured. On this filesystem eleven distinct modes collapse into two, so a script that sets a mode and then verifies it with <code>stat</code> is checking that chmod agrees with itself.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 6 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>Eleven <code>chmod</code> calls on one ordinary file, each followed by reading the mode back:</p>
+<pre><code>requested  exit  resulting-mode  stat-octal
+000        0     -r--r--r--      444
+400        0     -r--r--r--      444
+444        0     -r--r--r--      444
+600        0     -rw-r--r--      644
+640        0     -rw-r--r--      644
+644        0     -rw-r--r--      644
+660        0     -rw-r--r--      644
+666        0     -rw-r--r--      644
+700        0     -rw-r--r--      644
+755        0     -rw-r--r--      644
+777        0     -rw-r--r--      644</code></pre>
+<p>Every call exits 0. Eleven requests produce <strong>two</strong> outcomes. The only bit that survives the trip is the owner's write bit: ask for anything with it and you get <code>644</code>, ask for anything without it and you get <code>444</code>.</p>
+<p><code>chmod 600</code> — the canonical "only I can read this" incantation — results in <code>644</code>. <code>chmod 000</code> results in <code>444</code>. <code>chmod 700</code> loses the execute bit as well. None of them reports a problem.</p>
+<h2 id="it-is-worse-on-anything-executable">It is worse on anything executable</h2>
+<p>The same sweep against a file that begins with <code>#!</code>:</p>
+<pre><code>chmod 644  -&gt; 755  test -x:yes
+chmod 755  -&gt; 755  test -x:yes
+chmod 700  -&gt; 755  test -x:yes
+chmod 600  -&gt; 755  test -x:yes</code></pre>
+<p>Four requests, one outcome, and the outcome is <code>755</code> every time. Asking for <code>644</code> *added* an execute bit that was not requested. Asking for <code>600</code> added both the execute bit and group and other read. The emulation layer infers executability from the shebang, and <code>chmod</code> cannot argue with it.</p>
+<h2 id="why-verifying-it-does-not-help">Why verifying it does not help</h2>
+<p>This is the part that matters, and it is a measurement about the *check*, not about the file. The natural way to confirm a <code>chmod</code> worked is to read the mode back:</p>
+<pre><code>chmod 600 key.pem
+stat -c '%a' key.pem      # prints 644</code></pre>
+<p>That is not a verification. <code>stat</code> and <code>ls -l</code> both report the mode this filesystem synthesised from one underlying attribute — so they tell you, very reliably, what <code>chmod</code> decided to say. Asking the same layer that ignored your request whether your request was honoured will always produce a coherent answer, and a coherent answer is not a correct one.</p>
+<div class="caja"><p><strong>A script that runs <code>chmod 600 f &amp;&amp; stat -c '%a' f</code> is checking that chmod agrees with chmod.</strong> The mode is not the access control on this filesystem; it is a rendering of one bit. Neither the exit status nor the mode you read back is evidence about who can open the file.</p></div>
+<p>What governs access here is the NTFS access control list, which POSIX modes do not and cannot express — a mode has three principals and nine bits, an ACL has an arbitrary number of entries with inheritance. There is no lossless mapping, so the emulation picks the one bit it can represent and discards the rest. That is a reasonable design decision, quietly made, with <code>exit 0</code>.</p>
+<h2 id="the-control-chmod-is-not-broken-and-neither-is-stat">The control: <code>chmod</code> is not broken, and neither is <code>stat</code></h2>
+<p>Two things establish that this is a real collapse rather than a dead command.</p>
+<p>First, the one bit that *is* representable changes reliably and in both directions. Across the eleven rows, every requested mode containing owner-write produced <code>644</code> and every mode without it produced <code>444</code> — a clean partition, not a constant. <code>chmod</code> is doing something, consistently, and it is the right something for the bit it can carry.</p>
+<p>Second, the behaviour is observable through its effects, not only through <code>stat</code>. With the mode showing <code>-r--r--r--</code>:</p>
+<pre><code>test -r    : readable
+test -w    : not writable
+cat        : contents
+append     : /usr/bin/bash: line 1: f.txt: Permission denied</code></pre>
+<p>The write bit is enforced — appending really is refused. So the layer is not merely cosmetic; it faithfully implements the single distinction it kept. The missing information is the other eight bits, which were accepted and dropped.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<pre><code>chmod 600 probe &amp;&amp; stat -c '%a' probe</code></pre>
+<p>If that prints anything other than <code>600</code>, modes on this filesystem are advisory and nothing in your script should be relying on them. Two numbers, one command, and it answers the question for the filesystem you are actually standing on rather than the one the documentation assumes.</p>
+<p>For what the access control genuinely is:</p>
+<pre><code>icacls yourfile</code></pre>
+<p>That reports the real ACL — one entry per principal, with inheritance markers and permission flags. On this machine it listed several inherited entries granting broad rights, which is the ordinary state of a file in a user profile and is exactly the information <code>ls -l</code> cannot show. I am not reproducing the output: it contains account identifiers, and this console is localised. Run it on your own file; the point is that it answers a different question from <code>stat</code>, and it is the question that decides whether a file can be opened.</p>
+<h2 id="the-fix-and-the-one-to-avoid">The fix, and the one to avoid</h2>
+<h3>Do not use POSIX modes as a security control on this filesystem</h3>
+<p>Not because they are weak, but because <strong>they are not the mechanism</strong>. A <code>chmod</code> here is a request to a translation layer that will accept it, discard most of it, and report success. If something must be restricted, restrict it where the enforcement lives, with the platform's own ACL tooling, and verify it with the tool that reads ACLs.</p>
+<h3>Do not "fix" it by looping until <code>stat</code> agrees</h3>
+<p>The tempting repair is to retry, or to <code>chmod</code> twice, or to assert the mode and fail the build when it mismatches. All three are chasing the rendering. The mode will never read back as <code>600</code>, no retry changes that, and an assertion that demands it will simply fail forever on this platform while telling you nothing about access.</p>
+<h3>Keep private material off this kind of filesystem, or encrypt it</h3>
+<p>The robust answer does not depend on the filesystem's permission model at all. A credential that is encrypted at rest, or held by the platform's own secret store, or simply never written to a shared volume, does not need a mode to be honoured. That is also the only version of this advice that survives being copied to a different operating system.</p>
+<h3>If a tool refuses to run because of permissions</h3>
+<p>Some programs check their key files' modes and refuse to proceed. The answer is not to find a way to make the check pass — the check is reporting, correctly, that this filesystem cannot give the guarantee the program wants. Move the file to somewhere that can, rather than silencing the only component that noticed.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>Eleven distinct requests, two outcomes, eleven successes.</strong> No error, no</li></ol>
+<p>warning, no partial-success status.</p>
+<ol><li><strong>The verification is circular.</strong> <code>stat</code> reports what <code>chmod</code> decided, so</li></ol>
+<p>the check can never catch the discrepancy.</p>
+<ol><li><strong>The failure is in the direction nobody tests.</strong> Scripts check that a mode</li></ol>
+<p>is *not too open* and here the mode read back is simply a different number; the interesting part is that the number was never the enforcement.</p>
+<ol><li><strong>One case adds bits.</strong> <code>chmod 644</code> on a script produced <code>755</code>. Permission</li></ol>
+<p>calls that grant more than requested are the kind you want to hear about.</p>
+<p>The general form: <strong>when a layer translates between two models, find out what it does with what it cannot represent.</strong> Here it accepts it, drops it, and returns zero — and then answers your verification query from the same reduced model it stored.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11 Home 10.0.26200 on NTFS, Git Bash <code>MSYSTEM=MINGW64</code>, GNU coreutils <code>chmod</code> and <code>stat</code> as shipped with Git for Windows, 2026-11-28. Two throwaway files in a scratch directory: an ordinary text file and a two-line shell script beginning with <code>#!</code>. All measurements are on files owned by the account running the test, read and written by that same account — nothing here involves a second user, and no claim is made about what any other principal can do. <code>icacls</code> output is described rather than quoted, for the reasons given above. The mapping between the mode and the underlying read-only attribute is the documented behaviour of this emulation layer; what is measured here is the observed collapse of eleven requests into two results, and the enforcement of the write bit.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

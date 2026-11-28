@@ -6,16 +6,34 @@
 <language>en</language>
 <atom:link href="https://exit-zero.dev/feed.xml" rel="self" type="application/rss+xml"/>
 <item>
+<title>write() returns 11, the file is 13 bytes</title>
+<link>https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html</guid>
+<description>Python&#x27;s default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.</description>
+</item>
+<item>
 <title>Git Bash rewrites any argument that starts with a slash</title>
 <link>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</guid>
 <description>On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.</description>
 </item>
 <item>
+<title>find -exec hides the failure that xargs reports</title>
+<link>https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html</guid>
+<description>`find -exec false \;` exits 0. The same work with `-exec false {} +` exits 1 and through `xargs` exits 123. One character of syntax decides.</description>
+</item>
+<item>
 <title>curl exits 0 when the server says 404</title>
 <link>https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html</guid>
 <description>A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.</description>
+</item>
+<item>
+<title>chmod exits 0 and sets a mode you did not ask for</title>
+<link>https://exit-zero.dev/chmod-exits-0-and-sets-another-mode.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/chmod-exits-0-and-sets-another-mode.html</guid>
+<description>Eleven different modes requested, every one exit 0, two modes actually produced. `chmod 600` lands on 644, and `stat` confirms the mode chmod chose.</description>
 </item>
 <item>
 <title>A trailing carriage return hides inside the value</title>
