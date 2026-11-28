@@ -24,6 +24,12 @@
 <description>A liveness check written as `if pgrep -f X; then` reports a dead process as running: pgrep matches the shell that called it.</description>
 </item>
 <item>
+<title>A pinned CPU does not keep a Codespace alive</title>
+<link>https://exit-zero.dev/a-pinned-cpu-does-not-keep-a-codespace-alive.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-pinned-cpu-does-not-keep-a-codespace-alive.html</guid>
+<description>Four CPU burners, both cores at 100%, zero idle. The Codespace stopped 4m55s after the SSH session closed. Measured twice, with a connected control.</description>
+</item>
+<item>
 <title>A count equal to the page size is not a total</title>
 <link>https://exit-zero.dev/a-count-equal-to-the-page-size-is-not-a-total.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/a-count-equal-to-the-page-size-is-not-a-total.html</guid>

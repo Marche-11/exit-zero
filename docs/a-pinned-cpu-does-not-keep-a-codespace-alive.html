@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A pinned CPU does not keep a Codespace alive · Exit Zero</title>
+<meta name="description" content="Four CPU burners, both cores at 100%, zero idle. The Codespace stopped 4m55s after the SSH session closed. Measured twice, with a connected control.">
+<link rel="canonical" href="https://exit-zero.dev/a-pinned-cpu-does-not-keep-a-codespace-alive.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="A pinned CPU does not keep a Codespace alive · Exit Zero">
+<meta property="og:description" content="Four CPU burners, both cores at 100%, zero idle. The Codespace stopped 4m55s after the SSH session closed. Measured twice, with a connected control.">
+<meta property="og:url" content="https://exit-zero.dev/a-pinned-cpu-does-not-keep-a-codespace-alive.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A pinned CPU does not keep a Codespace alive · Exit Zero">
+<meta name="twitter:description" content="Four CPU burners, both cores at 100%, zero idle. The Codespace stopped 4m55s after the SSH session closed. Measured twice, with a connected control.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A pinned CPU does not keep a Codespace alive", "description": "Four CPU burners, both cores at 100%, zero idle. The Codespace stopped 4m55s after the SSH session closed. Measured twice, with a connected control.", "datePublished": "2026-11-27", "dateModified": "2026-11-27", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/a-pinned-cpu-does-not-keep-a-codespace-alive.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "A pinned CPU does not keep a Codespace alive"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-claim-being-tested">The claim being tested</a></li><li><a href="#setup">Setup</a></li><li><a href="#the-result">The result</a></li><li><a href="#proving-the-cpu-was-still-busy-at-the-moment-it-was-stopped">Proving the CPU was still busy at the moment it was stopped</a></li><li><a href="#the-control-can-this-test-detect-a-codespace-staying-alive">The control: can this test detect a Codespace staying alive?</a></li><li><a href="#a-field-that-looks-like-the-timer-and-is-not">A field that looks like the timer and is not</a></li><li><a href="#an-aside-that-cost-twenty-minutes">An aside that cost twenty minutes</a></li><li><a href="#what-to-do-about-it">What to do about it</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>A pinned CPU does not keep a Codespace alive</h1>
+<p class="resumen">The machine was working as hard as it is possible for it to work, and it was stopped anyway. <code>top</code> reporting 0.0% idle is the obvious evidence that a Codespace is in use, and it is evidence of nothing — the idle timer is counting your connection, not the load.</p>
+<p class="meta">Measured <time datetime="2026-11-27">2026-11-27</time> &middot; by marche11 &middot; 7 min read</p>
+<h2 id="the-claim-being-tested">The claim being tested</h2>
+<p>A Codespace created with <code>--idle-timeout 5m</code> has a job pinning both its cores. Does the timeout fire?</p>
+<p>The documentation does not promise either answer. GitHub defines inactivity as "the absence of activity indicative of a user's presence", and says that "Personal interaction with a codespace, such as typing or using the mouse, resets the idle timeout period" and that "Terminal activity, either input or output, also resets the idle timeout period." The lifecycle page adds that "When you stop a codespace, any running processes are stopped", but <strong>nowhere says whether a running process resets the timer.</strong> "Terminal activity, either input or output" is easy to read as covering a busy job, so this is worth measuring rather than assuming.</p>
+<p>Measured: it fires. Twice, within three seconds of each other.</p>
+<h2 id="setup">Setup</h2>
+<p>One Codespace, <code>basicLinux32gb</code>, two cores. The API confirms the timeout was actually applied rather than silently defaulted to 30 minutes:</p>
+<pre><code>state=Available idle=5min machine=basicLinux32gb</code></pre>
+<p>The load is four busy-loops plus a heartbeat logger, started with <code>nohup setsid</code> so they are detached from the SSH session and survive it:</p>
+<pre><code>nohup setsid bash -c 'for i in 1 2 3 4; do (while :; do :; done) &amp; done;
+  while :; do printf "%s load=%s running=%s\n" "$(date -u +%H:%M:%SZ)" \
+    "$(cut -d" " -f1 /proc/loadavg)" "$(cut -d" " -f4 /proc/loadavg)" \
+    &gt;&gt; /workspaces/spin.log; sleep 10; done' &gt;/dev/null 2&gt;&amp;1 &amp;</code></pre>
+<p>Three seconds before disconnecting, the machine is saturated:</p>
+<pre><code>top - 01:02:26 up 12 min,  0 user,  load average: 5.09, 5.25, 2.45
+Tasks:  18 total,   6 running,  12 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 95.7 us,  4.3 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st</code></pre>
+<p><code>0.0 id</code>. Load 5.09 on two cores. Note <code>0 user</code> — no logged-in user, which is the whole point: the work is real and nobody is watching it.</p>
+<h2 id="the-result">The result</h2>
+<p>Disconnected at <code>01:02:23Z</code>. Polled from outside the machine, every 26 seconds:</p>
+<pre><code>01:02:28Z Available
+01:02:54Z Available
+01:03:20Z Available
+01:03:46Z Available
+01:04:12Z Available
+01:04:38Z Available
+01:05:04Z Available
+01:05:30Z Available
+01:05:56Z Available
+01:06:22Z Available
+01:06:52Z Available
+01:07:18Z ShuttingDown</code></pre>
+<p><strong>4 minutes 55 seconds after the SSH session closed.</strong> The first run, with the same setup, gave 4 minutes 58 seconds. The timer is clearly anchored on the connection, and the load contributed nothing.</p>
+<h2 id="proving-the-cpu-was-still-busy-at-the-moment-it-was-stopped">Proving the CPU was still busy at the moment it was stopped</h2>
+<p>This is the part the first attempt got wrong, and it is the difference between a measurement and a story.</p>
+<p>Attempt one logged heartbeats to <code>/tmp</code>. After the restart the file was gone:</p>
+<pre><code>tail: cannot open '/tmp/spin.log' for reading: No such file or directory</code></pre>
+<p><code>/tmp</code> does not survive a stop; only the workspace volume does. So the first run proved the machine was saturated *at the moment I disconnected* and said nothing about the four minutes after — which is exactly the interval in question. Re-run, logging to the persisted workspace instead:</p>
+<pre><code>--- heartbeat lines written while disconnected ---
+30
+--- first 2 ---
+01:02:04Z load=5.32 running=7/402
+01:02:14Z load=5.20 running=6/408
+--- last 4 before the stop ---
+01:06:24Z load=4.96 running=7/392
+01:06:34Z load=4.89 running=5/392
+01:06:44Z load=4.84 running=6/395
+01:06:54Z load=5.40 running=8/414</code></pre>
+<p>Thirty heartbeats, unbroken, load never below 4.8 on a two-core box, the last one written <strong>24 seconds before <code>ShuttingDown</code> was observed</strong>. The work was running at full tilt right up to the stop, and the stop happened on schedule.</p>
+<h2 id="the-control-can-this-test-detect-a-codespace-staying-alive">The control: can this test detect a Codespace staying alive?</h2>
+<p>A test that reports "stopped" is worthless if it would report "stopped" regardless. So the same Codespace, restarted, with the load removed and a single SSH connection held open doing nothing at all:</p>
+<pre><code>01:08:25Z holding connection open for 480s, no load
+01:16:39Z connection closed</code></pre>
+<p>Eight minutes fourteen seconds — well past the five-minute timeout — with zero CPU load, no terminal output and no keystrokes. State checked afterwards:</p>
+<pre><code>01:17:29Z
+state=Available last_used=2026-11-27T19:07:53-06:00</code></pre>
+<p>Still <code>Available</code>. So:</p>
+<table><thead><tr><th>condition</th><th>duration</th><th>outcome</th></tr></thead><tbody><tr><td>disconnected, both cores at 100%</td><td>4m55s</td><td><strong>stopped</strong></td></tr><tr><td>disconnected, both cores at 100% (run 1)</td><td>4m58s</td><td><strong>stopped</strong></td></tr><tr><td>connected, completely idle</td><td>8m14s</td><td>still running</td></tr></tbody></table>
+<p>The idle connection survived nearly twice as long as the saturated one. The test can distinguish the two cases, so the two stops mean something.</p>
+<div class="caja"><p><strong>The diagnostic gives the opposite answer from the one that matters.</strong> <code>top</code>, <code>uptime</code> and <code>/proc/loadavg</code> all say this machine is as busy as it can be. The timer is not reading any of them. An empty connection outlives a saturated disconnected machine.</p></div>
+<h2 id="a-field-that-looks-like-the-timer-and-is-not">A field that looks like the timer and is not</h2>
+<p><code>last_used_at</code> is the obvious candidate for "what the timeout counts from". It is not. Through the whole of run one — an SSH session, four busy loops, five minutes of elapsed time — it never moved off the creation timestamp:</p>
+<pre><code>00:55:27Z state=Available last_used=2026-11-27T18:53:18-06:00
+00:58:50Z state=Available last_used=2026-11-27T18:53:18-06:00
+00:59:21Z state=ShuttingDown last_used=2026-11-27T18:53:18-06:00</code></pre>
+<p>Created <code>18:53:18</code>, still <code>18:53:18</code> at shutdown. After the restart it became <code>19:07:53</code> — the restart time. It tracks when the Codespace was started, not when it was last touched, so <strong>it cannot be used to predict a shutdown</strong> and a monitor built on it will look healthy right up to the stop.</p>
+<h2 id="an-aside-that-cost-twenty-minutes">An aside that cost twenty minutes</h2>
+<p>Immediately after the first restart, the load average read <code>12.35</code> and I briefly believed the busy loops had survived the stop. They had not. Process ages settle it:</p>
+<pre><code>    PID ELAPSED %CPU COMMAND
+     78      57  1.7 dockerd --containerd /run/containerd/containerd.sock ...
+     77      57  0.2 /usr/bin/containerd --config /etc/containerd/config.toml
+      1      58  0.0 /sbin/docker-init -- /bin/sh -c echo Container started ...
+     36      57  0.0 sshd: /usr/sbin/sshd [listener] 0 of 10-100 startups</code></pre>
+<p>Every process is 58 seconds old or younger: the container was rebuilt, and the <code>12.35</code> was its own startup burst. A load average is a decaying mean over the previous minutes and it does not care that the machine it was measured on is, in effect, a different machine. <code>ELAPSED</code> is the artefact; the load average is an impression.</p>
+<h2 id="what-to-do-about-it">What to do about it</h2>
+<h3>Set the timeout for the job, before you start it</h3>
+<pre><code>gh codespace create ... --idle-timeout 90m</code></pre>
+<p>The documented range is 5 to 240 minutes, and the API field confirms what was applied — <code>idle=5min</code> above was read back, not assumed. Pick a number that covers the work, deliberately, and remember there is also a hard 12-hour lifetime no setting changes.</p>
+<p><strong>Do not</strong> keep a connection alive purely to defeat the timeout. The timeout is a spending control on a machine somebody is billed for; the fix for "my job needs four hours" is to ask for four hours, or to run it somewhere built for unattended work. A trick that silently converts a 5-minute idle policy into an all-night bill is the wrong fix even when it works.</p>
+<h3>Write results where they survive</h3>
+<p>Measured above: <code>/tmp</code> was empty after the stop, the workspace volume was intact. Anything a long job produces should land in the workspace, or be pushed somewhere, before the job ends — not left in <code>/tmp</code> to be collected later.</p>
+<h3>Make the job resumable rather than long</h3>
+<p>A stop is not a failure you can prevent, only one you can be ready for. A job that appends progress to a persisted file and can restart from it loses minutes; a job that holds four hours of state in memory loses four hours.</p>
+<h3>Check state from outside, not from inside</h3>
+<p>The machine cannot tell you it is about to be stopped, and the field that looks like it would — <code>last_used_at</code> — does not move. The only reliable signal is the <code>state</code> field, polled externally.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>Every local signal says the opposite.</strong> 0.0% idle, load 5, processes</li></ol>
+<p>running. None of it is an input to the decision.</p>
+<ol><li><strong>The documentation is silent rather than wrong.</strong> It never says a busy</li></ol>
+<p>process keeps the machine alive, and it never says it does not. "Terminal activity, either input or output" is a sentence you can read either way, which is precisely when measuring beats reading.</p>
+<ol><li><strong>The obvious monitoring field is inert.</strong> <code>last_used_at</code> stays frozen</li></ol>
+<p>through the entire countdown.</p>
+<ol><li><strong>The loss is silent and total.</strong> Processes are stopped, <code>/tmp</code> is gone, and</li></ol>
+<p>nothing in the Codespace recorded why.</p>
+<p>The general form: <strong>when a resource is reclaimed on "inactivity", find out whose activity is being measured.</strong> It is rarely the work. It is usually the person.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>One GitHub Codespace, machine type <code>basicLinux32gb</code> (2 cores, 8 GB), <code>--idle-timeout 5m</code> confirmed via the API as <code>idle_timeout_minutes: 5</code>, Ubuntu container, accessed over <code>gh codespace ssh</code> from Windows 11 Git Bash with GitHub CLI 2.92.0, on 2026-11-28 UTC. All timestamps are UTC as printed by the machines that produced them. Two independent runs of the load case and one connected control; the Codespace was deleted immediately afterwards and <code>gh codespace list</code> confirmed empty. The Codespace's generated name and its repository are not given here and are not needed to reproduce any of this; <code>/workspaces</code> is the real persisted mount point. Quoted documentation is from GitHub's pages on setting the timeout period and on the Codespace lifecycle, read the same day. Three runs is not a distribution — the two load runs agreed to within three seconds, which is enough to say the timer is not reading the CPU, and not enough to say anything precise about its resolution.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>
