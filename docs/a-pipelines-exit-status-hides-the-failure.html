@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A pipeline&#x27;s exit status hides the failure · Exit Zero</title>
+<meta name="description" content="`false | cat` exits 0, and `set -e` does not stop it. A fetch that failed and a fetch that worked produce the same exit status and the same shaped file.">
+<link rel="canonical" href="https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="A pipeline&#x27;s exit status hides the failure · Exit Zero">
+<meta property="og:description" content="`false | cat` exits 0, and `set -e` does not stop it. A fetch that failed and a fetch that worked produce the same exit status and the same shaped file.">
+<meta property="og:url" content="https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A pipeline&#x27;s exit status hides the failure · Exit Zero">
+<meta name="twitter:description" content="`false | cat` exits 0, and `set -e` does not stop it. A fetch that failed and a fetch that worked produce the same exit status and the same shaped file.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A pipeline's exit status hides the failure", "description": "`false | cat` exits 0, and `set -e` does not stop it. A fetch that failed and a fetch that worked produce the same exit status and the same shaped file.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "A pipeline's exit status hides the failure"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#set-e-does-not-cover-this"><code>set -e</code> does not cover this</a></li><li><a href="#what-it-looks-like-in-a-real-script">What it looks like in a real script</a></li><li><a href="#the-producer-s-error-body-goes-to-stdout">The producer's error body goes to stdout</a></li><li><a href="#the-fixes-measured">The fixes, measured</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>A pipeline's exit status hides the failure</h1>
+<p class="resumen">The exit status of a pipeline is the exit status of its last command, so piping a command into anything at all discards whether it worked. <code>set -e</code> does not help. The file that lands on disk afterwards is non-empty, one line long, and wrong.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 7 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>Alone, a failing command reports failure:</p>
+<pre><code>$ bash -c 'false; echo "exit=$?"'
+exit=1</code></pre>
+<p>Pipe it into anything — even something that does nothing — and the failure is gone:</p>
+<pre><code>$ bash -c 'false | cat; echo "exit=$?"'
+exit=0
+$ bash -c 'false | tee out.log &gt;/dev/null; echo "exit=$?"'
+exit=0</code></pre>
+<p><code>$?</code> after a pipeline is the exit status of the <strong>last</strong> command in it. <code>cat</code> succeeded. <code>tee</code> succeeded. Whether anything upstream produced data is not part of the answer.</p>
+<h2 id="set-e-does-not-cover-this"><code>set -e</code> does not cover this</h2>
+<p>This is the part that gets people, because <code>set -e</code> is the thing you add precisely so that failures stop the script:</p>
+<pre><code>$ bash -c 'set -e; false | cat; echo "set -e did NOT abort, exit=$?"'
+set -e did NOT abort, exit=0</code></pre>
+<p>The script carried on. And the control, so this cannot be dismissed as <code>set -e</code> being broken or unsupported in this shell:</p>
+<pre><code>$ bash -c 'set -e; false; echo "this line should never print"'
+$ echo $?
+1</code></pre>
+<p>Nothing printed, bash exited 1. <code>set -e</code> works exactly as advertised — it aborts on a command that fails, and a pipeline whose last command succeeded did not fail.</p>
+<h2 id="what-it-looks-like-in-a-real-script">What it looks like in a real script</h2>
+<p>The pattern this actually breaks is "fetch a list, then act on it". Here the fetch is aimed at a repository that does not exist, and the result is teed to a file the way a real script would:</p>
+<pre><code>FAILING (repo does not exist):
+  pipeline $?      = 0
+  PIPESTATUS       = 1 0
+  file exists      = yes
+  file bytes       = 118
+  grep -c '' lines = 1
+
+CONTROL (repo exists):
+  pipeline $?      = 0
+  PIPESTATUS       = 0 0
+  file exists      = yes
+  file bytes       = 12
+  grep -c '' lines = 1</code></pre>
+<p>Read the two blocks against each other. <code>$?</code> is 0 in both. The file exists in both. It is non-empty in both. It contains exactly one line in both. <strong>Every check a careful script would make returns the same answer for the failure as for the success.</strong></p>
+<p>The only line that differs is <code>PIPESTATUS = 1 0</code> — the first command exited 1, the second exited 0 — and <code>$?</code> reports only the second.</p>
+<p>What is in the 118 bytes:</p>
+<pre><code>$ xxd a.txt
+00000000: 7b22 6d65 7373 6167 6522 3a22 4e6f 7420  {"message":"Not
+00000010: 466f 756e 6422 2c22 646f 6375 6d65 6e74  Found","document
+00000020: 6174 696f 6e5f 7572 6c22 3a22 6874 7470  ation_url":"http
+00000030: 733a 2f2f 646f 6373 2e67 6974 6875 622e  s://docs.github.
+00000040: 636f 6d2f 7265 7374 2f72 6570 6f73 2f72  com/rest/repos/r
+00000050: 6570 6f73 2367 6574 2d61 2d72 6570 6f73  epos#get-a-repos
+00000060: 6974 6f72 7922 2c22 7374 6174 7573 223a  itory","status":
+00000070: 2234 3034 227d                           "404"}</code></pre>
+<p>An error object, written into the data file, counted as one record.</p>
+<div class="caja"><p>A downstream step that reads this file does not see an error. It sees <strong>one item</strong>. "Nothing to do" and "the fetch failed" are now the same observation, and the second one is indistinguishable from an empty day's work.</p></div>
+<h2 id="the-producer-s-error-body-goes-to-stdout">The producer's error body goes to stdout</h2>
+<p>Worth knowing on its own, because it explains how the error ended up in the data file rather than the log. Splitting the two streams of the failing command:</p>
+<pre><code>$ gh api repos/octocat/this-repo-does-not-exist-xyz1234 --jq '.name' 2&gt;/dev/null
+{"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/repos#get-a-repository","status":"404"}
+$ echo $?
+1</code></pre>
+<pre><code>$ gh api repos/octocat/this-repo-does-not-exist-xyz1234 --jq '.name' 2&gt;&amp;1 &gt;/dev/null
+gh: Not Found (HTTP 404)
+$ echo $?
+1</code></pre>
+<p>Two different messages on two different streams. The human-readable one goes to stderr, which a script usually discards; the raw error JSON goes to <strong>stdout</strong>, which is the stream being captured. Note also that <code>--jq '.name'</code> did not apply — the filter is bypassed on an error response, so the consumer that expected one field receives a whole object.</p>
+<p>And it arrives with no trailing newline, which is its own small problem: the <code>}</code> runs straight into the next thing printed. That one is <a href="/wc-l-counts-newlines-not-lines.html" rel="noopener">a separate note</a>.</p>
+<h2 id="the-fixes-measured">The fixes, measured</h2>
+<h3><code>set -o pipefail</code></h3>
+<p>Makes the pipeline's status the rightmost non-zero one:</p>
+<pre><code>$ bash -c 'set -o pipefail; false | cat; echo "exit=$?"'
+exit=1</code></pre>
+<p>Combined with <code>set -e</code>, the script stops where you expected it to:</p>
+<pre><code>$ bash -c 'set -eo pipefail; false | cat; echo "never printed"'
+$ echo $?
+1</code></pre>
+<p>Nothing printed, exit 1. This is the one-line fix for most scripts, and <code>set -euo pipefail</code> at the top of a bash script is worth the habit.</p>
+<p>I expected to have to add a portability caveat here — "<code>pipefail</code> is a bash extension, use <code>PIPESTATUS</code> in <code>#!/bin/sh</code> scripts" — and <strong>the measurement says the opposite.</strong> <code>dash</code> is installed on this machine, and it has <code>pipefail</code>:</p>
+<pre><code>$ dash -c 'set -o pipefail; false | cat; echo "with pipefail  exit=$?"'
+with pipefail  exit=1
+$ dash -c 'false | cat; echo "without it     exit=$?"'
+without it     exit=0</code></pre>
+<p>Two controls, because "an unrecognised option that silently did nothing" would produce a misleading <code>exit=1</code> if <code>false | cat</code> happened to fail for another reason. First, <code>dash</code> does validate <code>-o</code> names, so <code>pipefail</code> is genuinely recognised rather than ignored:</p>
+<pre><code>$ dash -c 'set -o nosuchoption_xyz; echo "continued"'
+dash: 1: set: Illegal option -o nosuchoption_xyz
+$ echo $?
+2</code></pre>
+<p>Second, it does not simply fail everything:</p>
+<pre><code>$ dash -c 'set -o pipefail; true | cat; echo "pipefail+success exit=$?"'
+pipefail+success exit=0</code></pre>
+<p><code>pipefail</code> was standardised in POSIX.1-2024, and this <code>dash</code> has it. So the portability advice runs the other way round from the way I was going to write it — see the next section.</p>
+<h3><code>PIPESTATUS</code>, when you need to know which stage failed</h3>
+<pre><code>PIPESTATUS = 1 0</code></pre>
+<p>One element per stage, left to right. It must be read <strong>immediately</strong> — the very next command overwrites it, including an <code>echo</code>. The first version of the measurement above read it one line too late and reported a single <code>0</code>, which is how long that mistake survives if you do not check it against a case you know should fail.</p>
+<p>This is the one that is not portable. <code>PIPESTATUS</code> is a bash array, and <code>dash</code> does not have it — or arrays at all:</p>
+<pre><code>$ dash -c 'false | cat; echo "PIPESTATUS=[${PIPESTATUS[*]}]"'
+dash: 1: Bad substitution</code></pre>
+<p>So of the two mechanisms, the one I assumed was bash-only works in both shells here, and the one I was about to recommend as the portable fallback is the bash-only one. If you want a single rule that holds in both: use <code>pipefail</code>.</p>
+<h3>Or do not use a pipeline</h3>
+<p>Two statements, each with its own exit status, is often clearer than a pipeline plus the machinery to recover what the pipeline threw away:</p>
+<pre><code>gh api "repos/$repo" --jq '.name' &gt; names.txt    # $? is gh's, and only gh's
+wc -l &lt; names.txt</code></pre>
+<h3>Check the thing you actually care about</h3>
+<p>The deepest version of the fix is not about exit codes at all: a step that needs *n* records should assert that it got *n* records. <code>file exists</code> and <code>file non-empty</code> both passed on the failure above. "Parses as the shape I expect" would not have.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li>**Adding a pipe to a working command silently removes its error</li></ol>
+<p>reporting.** <code>cmd</code> and <code>cmd | tee log</code> differ in observability, not just in output.</p>
+<ol><li><strong>The flag people add for safety does not cover it.</strong> <code>set -e</code> is widely</li></ol>
+<p>understood as "stop on error" and does not stop on this one.</p>
+<ol><li><strong>The failure is shaped like success.</strong> Non-empty file, one line, exit 0.</li><li><strong>The diagnostic field expires instantly.</strong> <code>PIPESTATUS</code> is correct for</li></ol>
+<p>exactly one command, so the natural way to inspect it destroys it.</p>
+<p>The general form: <strong>a composite's status is not its components' statuses.</strong> When you join two things together, decide explicitly what the result means when one half fails, because the shell has already decided for you.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU bash as <code>/bin/bash</code>, GitHub CLI 2.92.0, 2026-11-28. The <code>gh</code> requests are two calls to <code>api.github.com</code>, a public documented API, well inside its unauthenticated rate limit: one repository that does not exist and <code>octocat/Spoon-Knife</code>, which does. The failing and control runs are the same script with only the repository name changed. The <code>dash</code> measurements use the <code>dash</code> shipped with Git for Windows (binary dated 12 Feb 2026); <code>/bin/sh</code> on this machine is bash 5.2.37, so <code>sh -o pipefail</code> also works here, which is exactly why the shebang question has to be settled by testing the shell you will actually run under rather than the one called <code>sh</code> locally. Only the <code>dash</code> installed here was tested.</p>
+<p>Not measured, but worth knowing before you rely on this: <code>pipefail</code> entered the standard through <a href="https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html" rel="noopener">Austin Group Defect 789</a>, and implementations caught up at different times — <code>dash</code> added it in 5.13, so builds older than that still reject it outright. If a script has to survive a shell you cannot inspect, ask for the option before depending on it:</p>
+<pre><code>(set -o pipefail 2&gt;/dev/null) &amp;&amp; set -o pipefail</code></pre>
+<p>That line is cited from documentation, not measured here. The measurements above stand without it.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>curl exits 0 when the server says 404 · Exit Zero</title>
+<meta name="description" content="A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.">
+<link rel="canonical" href="https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="curl exits 0 when the server says 404 · Exit Zero">
+<meta property="og:description" content="A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.">
+<meta property="og:url" content="https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="curl exits 0 when the server says 404 · Exit Zero">
+<meta name="twitter:description" content="A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "curl exits 0 when the server says 404", "description": "A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "curl exits 0 when the server says 404"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#this-is-not-a-bug-which-is-why-it-survives">This is not a bug, which is why it survives</a></li><li><a href="#the-damage-it-overwrites-the-copy-you-had">The damage: it overwrites the copy you had</a></li><li><a href="#the-fixes-measured-with-the-control">The fixes, measured, with the control</a></li><li><a href="#what-each-check-actually-tells-you">What each check actually tells you</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>curl exits 0 when the server says 404</h1>
+<p class="resumen">A 404 is not a <code>curl</code> failure — the request was made, a response came back, and <code>curl</code> reports success. With <code>-o</code> it writes the error page into your output file, over whatever was there before, and the script that called it has no way to tell the difference.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 4 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ curl -s -o dl.json "https://api.github.com/repos/octocat/this-repo-does-not-exist-xyz1234"
+$ echo $?
+0
+$ wc -c &lt; dl.json
+132</code></pre>
+<p>Exit 0 and a 132-byte file. A script checking <code>if curl ...; then</code> takes the success branch, and a script checking <code>[ -s dl.json ]</code> finds a non-empty file. Both are satisfied. What is in the file:</p>
+<pre><code>$ head -c 200 dl.json
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/repos/repos#get-a-repository",
+  "status": "404"
+}</code></pre>
+<p>Nothing was downloaded. An error message was downloaded.</p>
+<h2 id="this-is-not-a-bug-which-is-why-it-survives">This is not a bug, which is why it survives</h2>
+<p><code>curl</code> reports on the transport, not on the application. DNS resolved, the connection opened, TLS completed, a well-formed HTTP response arrived in full. By every measure <code>curl</code> is responsible for, that is a success — and the response body is the body it was given, so writing it to <code>-o</code> is the correct thing to do with it.</p>
+<p>The mistake is in reading "curl exited 0" as "I have the thing I asked for".</p>
+<h2 id="the-damage-it-overwrites-the-copy-you-had">The damage: it overwrites the copy you had</h2>
+<p>This is the part worth being alarmed about. The same request, aimed at a file that already contained good data:</p>
+<pre><code>$ echo '{"good":"data from yesterday"}' &gt; cache.json
+$ cat cache.json
+{"good":"data from yesterday"}
+$ curl -s -o cache.json "https://api.github.com/repos/octocat/this-repo-does-not-exist-xyz1234"
+$ echo $?
+0
+$ cat cache.json
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/repos/repos#get-a-repository",
+  "status": "404"
+}</code></pre>
+<p><code>-o</code> truncates its target before it knows what the response will be. A nightly refresh that hits a renamed endpoint does not leave yesterday's data in place — it replaces it with an error object, and exits 0 while doing so. The next run of whatever consumes <code>cache.json</code> is now parsing an error message as data.</p>
+<div class="caja"><p><strong>Running it by hand shows you the problem; running it in a script hides it.</strong> Interactively you omit <code>-o</code>, the body prints to your terminal, and you read <code>"Not Found"</code> immediately. In a script the body goes into a file nobody looks at, and the only signal left is an exit status that says success.</p></div>
+<p>Measured, the interactive form:</p>
+<pre><code>$ curl -s "https://api.github.com/repos/octocat/this-repo-does-not-exist-xyz1234"
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/repos/repos#get-a-repository",
+  "status": "404"
+}
+$ echo $?
+0</code></pre>
+<p>Same exit 0. The difference is entirely in whether a human happens to be looking at stdout.</p>
+<h2 id="the-fixes-measured-with-the-control">The fixes, measured, with the control</h2>
+<h3><code>--fail</code>: nonzero exit, and no file</h3>
+<pre><code>$ curl -s --fail -o dl2.json "https://api.github.com/repos/octocat/this-repo-does-not-exist-xyz1234"
+$ echo $?
+22
+$ test -f dl2.json &amp;&amp; echo yes || echo no
+no</code></pre>
+<p>Exit 22, and the output file was never created — so a downstream <code>[ -f ]</code> check now also tells the truth. The cost is that you lose the server's explanation, which is often the only thing that tells you *why*.</p>
+<h3><code>--fail-with-body</code>: nonzero exit <strong>and</strong> the message</h3>
+<pre><code>$ curl -s --fail-with-body -o b.json "https://api.github.com/repos/octocat/this-repo-does-not-exist-xyz1234"
+$ echo $?
+22
+$ cat b.json
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/repos/repos#get-a-repository",
+  "status": "404"
+}</code></pre>
+<p>Exit 22 with the body kept. This is almost always what you actually wanted: fail loudly, and still be able to read the reason. Available since curl 7.76.</p>
+<h3>Or ask for the status code directly</h3>
+<pre><code>$ curl -s -o /dev/null -w "http_code=%{http_code}\n" "https://api.github.com/repos/octocat/this-repo-does-not-exist-xyz1234"
+http_code=404</code></pre>
+<p>One request, and the number you actually care about. Useful when you want to branch on *which* failure it was rather than merely that there was one.</p>
+<h3>The control: does <code>--fail</code> break the success case?</h3>
+<p>A flag that always fails is not a fix. The same two commands against a URL that works:</p>
+<pre><code>plain  exit=0 bytes=5591
+--fail exit=0 bytes=5591</code></pre>
+<p>Identical. <code>--fail</code> exits 0 and writes the same 5591 bytes on a 200, so the <code>22</code> above is a real discrimination between a good response and a bad one, not a flag that reports failure unconditionally.</p>
+<h2 id="what-each-check-actually-tells-you">What each check actually tells you</h2>
+<table><thead><tr><th>check</th><th>on a 200</th><th>on a 404</th><th>useful?</th></tr></thead><tbody><tr><td><code>curl -s -o f</code>, then <code>$?</code></td><td>0</td><td><strong>0</strong></td><td>no</td></tr><tr><td><code>[ -f f ]</code> after <code>-o</code></td><td>true</td><td><strong>true</strong></td><td>no</td></tr><tr><td><code>[ -s f ]</code> after <code>-o</code></td><td>true</td><td><strong>true</strong></td><td>no</td></tr><tr><td><code>curl --fail</code>, then <code>$?</code></td><td>0</td><td>22</td><td>yes</td></tr><tr><td><code>curl --fail-with-body</code></td><td>0</td><td>22, body kept</td><td>yes</td></tr><tr><td><code>-w '%{http_code}'</code></td><td>200</td><td>404</td><td>yes</td></tr></tbody></table>
+<p>The top three are the checks most scripts actually contain.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The failure mode is a successful file.</strong> Not a missing file, not an empty</li></ol>
+<p>file — a plausible, non-empty, well-formed file with the wrong contents.</p>
+<ol><li><strong>It destroys the previous good copy on the way.</strong> <code>-o</code> truncates first and</li></ol>
+<p>asks questions later.</p>
+<ol><li><strong>The interactive form is self-diagnosing and the scripted form is not.</strong></li></ol>
+<p>The habit of checking a command by hand before putting it in a script is exactly what fails to transfer here.</p>
+<ol><li><strong>Every tool in the chain is behaving correctly.</strong> <code>curl</code> reported on the</li></ol>
+<p>transport; the server reported the resource was missing; the shell reported <code>curl</code>'s exit status. Nobody lied.</p>
+<p>The general form: <strong>find out which layer a tool's success refers to.</strong> <code>curl</code> answers "did the HTTP transaction complete". Whether the answer was the one you wanted is a different question, asked with a different flag.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, <code>curl 8.18.0 (x86_64-w64-mingw32) libcurl/8.18.0 Schannel</code>, 2026-11-28. Requests are to <code>api.github.com</code>, a public documented API, well inside its unauthenticated rate limit: one request for a repository that does not exist, and one for <code>octocat/Spoon-Knife</code>, which does. <code>--fail-with-body</code> requires curl 7.76 or newer; the behaviour of older curl was not tested, because only 8.18.0 is installed here. Byte counts are live values from that day and will drift.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

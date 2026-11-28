@@ -12,6 +12,24 @@
 <description>On Windows, Git Bash turns `/user` into `C:/Program Files/Git/user` before the program sees it — but only for programs not linked against the MSYS runtime.</description>
 </item>
 <item>
+<title>curl exits 0 when the server says 404</title>
+<link>https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/curl-exits-0-when-the-server-says-404.html</guid>
+<description>A 404 is a successful HTTP transaction. `curl -o file` exits 0, writes the error body into the file, and overwrites the good copy that was there.</description>
+</item>
+<item>
+<title>A pipeline&#x27;s exit status hides the failure</title>
+<link>https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-pipelines-exit-status-hides-the-failure.html</guid>
+<description>`false | cat` exits 0, and `set -e` does not stop it. A fetch that failed and a fetch that worked produce the same exit status and the same shaped file.</description>
+</item>
+<item>
+<title>A case-only rename is invisible to git status</title>
+<link>https://exit-zero.dev/a-case-only-rename-is-invisible-to-git-status.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-case-only-rename-is-invisible-to-git-status.html</guid>
+<description>Rename `README.md` to `Readme.md` and `git status` reports a clean tree. The repository still holds the old name, and `test -f` agrees with whichever you ask.</description>
+</item>
+<item>
 <title>wc -l counts newlines, not lines</title>
 <link>https://exit-zero.dev/wc-l-counts-newlines-not-lines.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/wc-l-counts-newlines-not-lines.html</guid>

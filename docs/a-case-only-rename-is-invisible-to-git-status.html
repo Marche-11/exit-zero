@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A case-only rename is invisible to git status · Exit Zero</title>
+<meta name="description" content="Rename `README.md` to `Readme.md` and `git status` reports a clean tree. The repository still holds the old name, and `test -f` agrees with whichever you ask.">
+<link rel="canonical" href="https://exit-zero.dev/a-case-only-rename-is-invisible-to-git-status.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="A case-only rename is invisible to git status · Exit Zero">
+<meta property="og:description" content="Rename `README.md` to `Readme.md` and `git status` reports a clean tree. The repository still holds the old name, and `test -f` agrees with whichever you ask.">
+<meta property="og:url" content="https://exit-zero.dev/a-case-only-rename-is-invisible-to-git-status.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A case-only rename is invisible to git status · Exit Zero">
+<meta name="twitter:description" content="Rename `README.md` to `Readme.md` and `git status` reports a clean tree. The repository still holds the old name, and `test -f` agrees with whichever you ask.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A case-only rename is invisible to git status", "description": "Rename `README.md` to `Readme.md` and `git status` reports a clean tree. The repository still holds the old name, and `test -f` agrees with whichever you ask.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/a-case-only-rename-is-invisible-to-git-status.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "A case-only rename is invisible to git status"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#both-names-exist">Both names "exist"</a></li><li><a href="#why-and-the-setting-that-causes-it">Why — and the setting that causes it</a></li><li><a href="#the-control-git-status-is-not-simply-broken">The control: <code>git status</code> is not simply broken</a></li><li><a href="#the-fix">The fix</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>A case-only rename is invisible to git status</h1>
+<p class="resumen">You rename a file's capitalisation, <code>git status</code> says there is nothing to commit, and it is right about the tree it is looking at. The repository keeps the old name, the next case-sensitive machine disagrees with your working copy, and every local check you can think of confirms whatever you already believe.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 5 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ git init -q . &amp;&amp; echo 'hello' &gt; README.md &amp;&amp; git add README.md &amp;&amp; git commit -qm init
+$ mv README.md Readme.md
+$ ls
+Readme.md
+$ git status --porcelain
+$</code></pre>
+<p>The file on disk is called <code>Readme.md</code>. <code>git status</code> reports nothing: clean tree, nothing to commit. There is nothing to push, so nothing is pushed, and the repository still contains the old spelling:</p>
+<pre><code>$ git ls-files
+README.md</code></pre>
+<p><code>ls</code> and <code>git ls-files</code> are now describing the same file by different names, and <code>git status</code> — whose entire job is to report the difference between those two views — says there is no difference.</p>
+<h2 id="both-names-exist">Both names "exist"</h2>
+<p>The check you would reach for to confirm the rename worked agrees with you whichever way you ask it:</p>
+<pre><code>$ test -f README.md &amp;&amp; echo "test -f README.md -&gt; YES" || echo "test -f README.md -&gt; no"
+test -f README.md -&gt; YES</code></pre>
+<p><code>README.md</code> is not in the directory listing. <code>test -f</code> says it is there. The filesystem is case-insensitive, so it resolves the old name to the new file, and every tool that goes through the filesystem inherits that answer: <code>test</code>, <code>cat</code>, <code>[ -f ]</code>, a build script's existence check, an import statement.</p>
+<div class="caja"><p><strong>The local environment cannot see the bug, and it is the environment the bug is created in.</strong> Nothing you can run on the machine where you made the rename will disagree with you. The first thing that notices is a case-sensitive filesystem somewhere else, by which point the commit is already history.</p></div>
+<h2 id="why-and-the-setting-that-causes-it">Why — and the setting that causes it</h2>
+<pre><code>$ git config core.ignorecase
+true</code></pre>
+<p><code>core.ignorecase</code> is set to <code>true</code> by <code>git init</code> on a case-insensitive filesystem, which is correct and not something to go changing casually. With it set, git does not treat a difference in case as a difference in path, so the index entry <code>README.md</code> and the working file <code>Readme.md</code> are considered the same entry, and there is nothing to report.</p>
+<h2 id="the-control-git-status-is-not-simply-broken">The control: <code>git status</code> is not simply broken</h2>
+<p>Two things that *are* changes, in the same repository, immediately after the above:</p>
+<pre><code>$ echo 'changed' &gt;&gt; Readme.md
+$ git status --porcelain
+ M README.md
+$ git checkout -- .
+$ git status --porcelain
+(empty)</code></pre>
+<pre><code>$ mv README.md OTHER.md
+$ git status --porcelain
+ D README.md
+?? OTHER.md
+$ mv OTHER.md README.md
+$ git status --porcelain
+(empty)</code></pre>
+<p>The undo steps are shown because they matter: the tree returns to clean after each control, so the clean tree in the first section is the same clean tree, not a different broken state.</p>
+<p>A content change is detected. A rename that changes more than case is detected — reported as a delete plus an untracked file, which is the normal way git shows an unstaged rename. So <code>git status</code> is working, the repository is healthy, and the silence in the first section is specific to the case-only rename rather than a broken checkout.</p>
+<p>Note the first one: the modification is reported against <code>README.md</code>, the name git knows, not <code>Readme.md</code>, the name on disk. Even when git does speak up, it speaks the old name.</p>
+<h2 id="the-fix">The fix</h2>
+<h3><code>git mv --force</code></h3>
+<pre><code>$ git mv --force README.md Readme.md
+$ git status --porcelain
+R  README.md -&gt; Readme.md
+$ git ls-files
+Readme.md</code></pre>
+<p><code>R</code> — a staged rename, ready to commit, and <code>git ls-files</code> now reports the new spelling. <code>git mv</code> operates on the index rather than only the filesystem, so it can record a change the filesystem cannot represent as a change. <code>--force</code> is required because, as far as the case-insensitive filesystem is concerned, the destination already exists.</p>
+<p>This is the whole fix. It is one command, and it works whether or not you already did the <code>mv</code>.</p>
+<h3>What not to do</h3>
+<p>Setting <code>core.ignorecase=false</code> makes git see the difference, and it is the wrong answer on a case-insensitive filesystem. Git would then believe <code>README.md</code> and <code>Readme.md</code> are two separate paths that can both exist, while the filesystem can only hold one of them — which produces phantom deletions, a file that reappears after you remove it, and checkouts that cannot be made clean. The setting is a description of the filesystem, not a preference. Leave it alone and use <code>git mv</code>.</p>
+<h3>Checking a repository you inherited</h3>
+<p>To find paths that would collide on a case-sensitive filesystem, ask git for its own list rather than the directory:</p>
+<pre><code>$ git ls-files
+Readme.md</code></pre>
+<p><code>git ls-files</code> reads the index, so it is immune to the filesystem's opinion about case. Comparing it to what <code>ls -R</code> reports is the comparison that actually detects this; comparing <code>test -f</code> against your expectations detects nothing.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>The tool whose job is to report differences reports none.</strong> <code>git status</code></li></ol>
+<p>is the single command you would use to check, and it is the one that cannot see it.</p>
+<ol><li><strong>Every alternative local check also passes.</strong> <code>test -f</code> resolves both</li></ol>
+<p>spellings, so there is no second opinion available on that machine.</p>
+<ol><li><strong>The silence is indistinguishable from success.</strong> An empty</li></ol>
+<p><code>git status --porcelain</code> is what a finished, committed, clean state looks like.</p>
+<ol><li><strong>It is discovered somewhere else, later, by someone else.</strong> The commit</li></ol>
+<p>that should have contained the rename simply does not exist, so there is no bad change to find — only a missing one.</p>
+<p>The general form: <strong>a tool that compares two views can only report differences both views are capable of expressing.</strong> The filesystem cannot express this one, so git, asked to compare against the filesystem, cannot either. The index can, which is why the fix is a command that writes to the index.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11 (NTFS, case-insensitive by default), Git Bash <code>MSYSTEM=MINGW64</code>, git as shipped with Git for Windows, 2026-11-28. Every block is from one throwaway repository created by <code>git init</code> in a scratch directory for this page, with a local <code>user.name</code> and <code>user.email</code> set to placeholder values so nothing was committed under a real identity; it was deleted afterwards. <code>core.ignorecase</code> was read back from that repository rather than assumed. The behaviour on a case-sensitive filesystem is <strong>not measured here</strong> — no such filesystem was available on this machine — so the claim made above is only that the local checks cannot detect the problem, not a measurement of what the remote machine then does with it.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>
