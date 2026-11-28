@@ -23,4 +23,10 @@
 <guid isPermaLink="true">https://exit-zero.dev/a-count-equal-to-the-page-size-is-not-a-total.html</guid>
 <description>`gh api repos/cli/cli/tags --jq length` answers 30. The repository has 213 tags. A count that lands exactly on the page size carries no information.</description>
 </item>
+<item>
+<title>A case-sensitive zero is not evidence of absence</title>
+<link>https://exit-zero.dev/a-case-sensitive-zero-is-not-evidence-of-absence.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/a-case-sensitive-zero-is-not-evidence-of-absence.html</guid>
+<description>`grep -c PATTERN` returns 0 and exits 1. The string is in the file, lowercased. Zero is not absence, and a nonzero count is not completeness.</description>
+</item>
 </channel></rss>
