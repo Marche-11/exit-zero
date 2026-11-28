@@ -156,7 +156,9 @@ def leer(ruta: str) -> "tuple[dict, str]":
 
 def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
            cuerpo: str, fecha: str = "", actualizado: str = "",
-           es_articulo: bool = True) -> str:
+           es_articulo: bool = True, resumen: str = "") -> str:
+    """`descripcion` va en la meta y debe medir <=160; `resumen` es el parrafo
+    de entrada en pantalla y puede ser mas largo. Si falta, se usa la meta."""
     base = cfg["url"].rstrip("/")
     canonica = base + "/" if ruta == "index.html" else base + "/" + ruta
 
@@ -167,26 +169,60 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
             'adsbygoogle.js?client=%s" crossorigin="anonymous"></script>'
             % html.escape(cfg["adsense_cliente"], quote=True))
 
-    datos = ""
+    def ld(obj):
+        return ('<script type="application/ld+json">%s</script>'
+                % json.dumps(obj, ensure_ascii=False))
+
     if es_articulo:
-        datos = '<script type="application/ld+json">%s</script>' % json.dumps({
+        datos = ld({
             "@context": "https://schema.org",
             "@type": "TechArticle",
             "headline": titulo,
             "description": descripcion,
             "datePublished": fecha,
             "dateModified": actualizado or fecha,
+            "inLanguage": "en",
+            "isAccessibleForFree": True,
+            "author": {"@type": "Person", "name": cfg["autor"],
+                       "url": base + "/"},
+            "publisher": {"@type": "Organization", "name": cfg["nombre"],
+                          "url": base + "/"},
+            "mainEntityOfPage": {"@type": "WebPage", "@id": canonica},
+        }) + ld({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": cfg["nombre"],
+                 "item": base + "/"},
+                {"@type": "ListItem", "position": 2, "name": titulo},
+            ],
+        })
+    elif ruta == "index.html":
+        datos = ld({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "name": cfg["nombre"],
+            "alternateName": cfg["lema"],
+            "url": base + "/",
+            "description": descripcion,
+            "inLanguage": "en",
             "author": {"@type": "Person", "name": cfg["autor"]},
-            "publisher": {"@type": "Organization", "name": cfg["nombre"]},
-            "mainEntityOfPage": canonica,
-        }, ensure_ascii=False)
+        })
+    else:
+        datos = ""
 
     meta_fecha = ""
     if fecha:
-        meta_fecha = '<p class="meta">Measured %s' % html.escape(fecha)
+        palabras = len(re.sub(r"<[^>]+>", " ", cuerpo).split())
+        minutos = max(1, round(palabras / 220))
+        meta_fecha = ('<p class="meta">Measured <time datetime="%s">%s</time>'
+                      % (html.escape(fecha, quote=True), html.escape(fecha)))
         if actualizado and actualizado != fecha:
-            meta_fecha += " &middot; updated %s" % html.escape(actualizado)
-        meta_fecha += " &middot; by %s</p>" % html.escape(cfg["autor"])
+            meta_fecha += (' &middot; updated <time datetime="%s">%s</time>'
+                           % (html.escape(actualizado, quote=True),
+                              html.escape(actualizado)))
+        meta_fecha += (" &middot; by %s &middot; %d min read</p>"
+                       % (html.escape(cfg["autor"]), minutos))
 
     return """<!doctype html>
 <html lang="en">
@@ -196,13 +232,21 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 <title>%(titulo)s</title>
 <meta name="description" content="%(desc)s">
 <link rel="canonical" href="%(canonica)s">
-<meta property="og:type" content="article">
+<meta name="author" content="%(autor)s">
+<meta property="og:type" content="%(og_tipo)s">
+<meta property="og:site_name" content="%(nombre)s">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="%(titulo)s">
 <meta property="og:description" content="%(desc)s">
 <meta property="og:url" content="%(canonica)s">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="%(titulo)s">
+<meta name="twitter:description" content="%(desc)s">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/estilo.css">
-<link rel="icon" href="data:,">
+<link rel="alternate" type="application/rss+xml" title="%(nombre)s" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%%3E%%3Crect width='32' height='32' rx='7' fill='%%230f8a4a'/%%3E%%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%%23fff' text-anchor='middle'%%3E0%%3C/text%%3E%%3C/svg%%3E">
 %(datos)s
 %(anuncios)s
 </head>
@@ -211,10 +255,12 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 <a class="marca" href="/">%(nombre)s</a><span>%(lema)s</span>
 </div></header>
 <main class="envoltura">
+%(abre_art)s
 <h1>%(h1)s</h1>
-<p class="resumen">%(desc)s</p>
+<p class="resumen">%(resumen)s</p>
 %(meta_fecha)s
 %(cuerpo)s
+%(cierra_art)s
 %(volver)s
 </main>
 <footer><div class="envoltura">
@@ -232,9 +278,14 @@ own.</p>
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce || !('IntersectionObserver' in window)) return;
 
-  var nodos = document.querySelectorAll(
-    'main > h2, main > h3, main > p, main > pre, main > ul, main > ol,' +
-    'main > table, main > blockquote, main > .caja, main > .volver');
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
   var obs = new IntersectionObserver(function (entradas) {
     entradas.forEach(function (e) {
       if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
@@ -257,6 +308,7 @@ own.</p>
             else titulo + " · " + cfg["nombre"], quote=True),
         "h1": en_linea(titulo),
         "desc": html.escape(descripcion, quote=True),
+        "resumen": en_linea(resumen or descripcion),
         "canonica": html.escape(canonica, quote=True),
         "nombre": html.escape(cfg["nombre"]),
         "lema": html.escape(cfg["lema"]),
@@ -264,6 +316,10 @@ own.</p>
         "anuncios": anuncios,
         "meta_fecha": meta_fecha,
         "cuerpo": cuerpo,
+        "autor": html.escape(cfg["autor"], quote=True),
+        "og_tipo": "article" if es_articulo else "website",
+        "abre_art": '<article>' if es_articulo else "",
+        "cierra_art": "</article>" if es_articulo else "",
         "clase": "" if es_articulo or ruta != "index.html" else ' class="portada"',
         "volver": ('<a class="volver" href="/">&larr; all notes</a>'
                    if ruta != "index.html" else ""),
@@ -287,11 +343,14 @@ def main() -> None:
         io.open(os.path.join(SALIDA, ruta), "w", encoding="utf-8").write(
             pagina(cfg, titulo=meta["titulo"], descripcion=meta["descripcion"],
                    ruta=ruta, cuerpo=a_html(cuerpo), fecha=meta.get("fecha", ""),
-                   actualizado=meta.get("actualizado", ""), es_articulo=es_art))
+                   actualizado=meta.get("actualizado", ""), es_articulo=es_art,
+                   resumen=meta.get("resumen", "")))
         if es_art:
             arts.append((meta.get("fecha", ""), ruta,
                          meta["titulo"], meta["descripcion"]))
-        print("  %-36s %s" % (ruta, meta["titulo"][:44]))
+        n = len(meta["descripcion"])
+        aviso = "" if n <= 160 else "  <-- meta de %d, se corta en Google" % n
+        print("  %-36s %s%s" % (ruta, meta["titulo"][:44], aviso))
 
     arts.sort(reverse=True)
     lista = []
@@ -304,7 +363,8 @@ def main() -> None:
     lista.append("</ul>")
     io.open(os.path.join(SALIDA, "index.html"), "w", encoding="utf-8").write(
         pagina(cfg, titulo=cfg["nombre"], descripcion=cfg["descripcion"],
-               ruta="index.html", cuerpo="".join(lista), es_articulo=False))
+               ruta="index.html", cuerpo="".join(lista), es_articulo=False,
+               resumen=cfg.get("resumen_portada", "")))
 
     base = cfg["url"].rstrip("/")
     hoy = date.today().isoformat()
@@ -317,6 +377,36 @@ def main() -> None:
     sm.append("</urlset>")
     io.open(os.path.join(SALIDA, "sitemap.xml"), "w",
             encoding="utf-8").write("\n".join(sm))
+
+    # RSS: ayuda a que agregadores y rastreadores descubran paginas nuevas
+    feed = ['<?xml version="1.0" encoding="UTF-8"?>',
+            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>',
+            "<title>%s</title>" % html.escape(cfg["nombre"]),
+            "<link>%s/</link>" % base,
+            "<description>%s</description>" % html.escape(cfg["descripcion"]),
+            "<language>en</language>",
+            '<atom:link href="%s/feed.xml" rel="self" type="application/rss+xml"/>'
+            % base]
+    for f, ruta, tit, desc in arts:
+        feed += ["<item>",
+                 "<title>%s</title>" % html.escape(tit),
+                 "<link>%s/%s</link>" % (base, ruta),
+                 "<guid isPermaLink=\"true\">%s/%s</guid>" % (base, ruta),
+                 "<description>%s</description>" % html.escape(desc),
+                 "</item>"]
+    feed.append("</channel></rss>")
+    io.open(os.path.join(SALIDA, "feed.xml"), "w",
+            encoding="utf-8").write("\n".join(feed))
+
+    # 404 propio, servido por GitHub Pages
+    io.open(os.path.join(SALIDA, "404.html"), "w", encoding="utf-8").write(
+        pagina(cfg, titulo="Not found",
+               descripcion="That page does not exist. Everything published is "
+                           "listed on the index.",
+               ruta="404.html",
+               cuerpo='<p>Nothing lives at that address. '
+                      '<a href="/">The index</a> lists every note on the site.</p>',
+               es_articulo=False))
 
     io.open(os.path.join(SALIDA, "robots.txt"), "w", encoding="utf-8").write(
         "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % base)

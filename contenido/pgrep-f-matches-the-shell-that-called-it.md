@@ -1,6 +1,7 @@
 ---
 titulo: pgrep -f matches the shell that called it
-descripcion: A liveness check written as `if pgrep -f PATTERN; then` reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.
+descripcion: A liveness check written as `if pgrep -f X; then` reports a dead process as running: pgrep matches the shell that called it.
+resumen: A liveness check written as `if pgrep -f PATTERN; then` reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.
 fecha: 2026-11-27
 slug: pgrep-f-matches-the-shell-that-called-it
 ---
