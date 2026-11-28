@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>du says 1.0K, tar says 300 MB · Exit Zero</title>
+<meta name="description" content="A sparse file reads as 100 MiB and occupies no blocks. `du -sh` reports the directory as 1.0K; piping it through `tar` produces 314,583,040 bytes.">
+<link rel="canonical" href="https://exit-zero.dev/du-says-1k-tar-says-300mb.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="du says 1.0K, tar says 300 MB · Exit Zero">
+<meta property="og:description" content="A sparse file reads as 100 MiB and occupies no blocks. `du -sh` reports the directory as 1.0K; piping it through `tar` produces 314,583,040 bytes.">
+<meta property="og:url" content="https://exit-zero.dev/du-says-1k-tar-says-300mb.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="du says 1.0K, tar says 300 MB · Exit Zero">
+<meta name="twitter:description" content="A sparse file reads as 100 MiB and occupies no blocks. `du -sh` reports the directory as 1.0K; piping it through `tar` produces 314,583,040 bytes.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "du says 1.0K, tar says 300 MB", "description": "A sparse file reads as 100 MiB and occupies no blocks. `du -sh` reports the directory as 1.0K; piping it through `tar` produces 314,583,040 bytes.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/du-says-1k-tar-says-300mb.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "du says 1.0K, tar says 300 MB"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-file-in-the-middle">The file in the middle</a></li><li><a href="#the-control-on-a-real-file-they-agree">The control: on a real file they agree</a></li><li><a href="#what-i-expected-to-find-and-did-not">What I expected to find, and did not</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fix">The fix</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>du says 1.0K, tar says 300 MB</h1>
+<p class="resumen">Both numbers are correct answers to different questions. <code>du</code> reports what the filesystem allocated; anything that reads the bytes gets the apparent size, and for a sparse file those differ by five orders of magnitude.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 5 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ du -sh .
+1.0K
+$ tar cf - . | wc -c
+314583040</code></pre>
+<p>One kilobyte, according to the tool everybody uses to ask how big something is. Three hundred megabytes, according to the tool that actually reads it.</p>
+<h2 id="the-file-in-the-middle">The file in the middle</h2>
+<pre><code>$ truncate -s 100M s100.bin
+$ stat -c '%s' s100.bin
+104857600
+$ stat -c '%b blocks of %B' s100.bin
+0 blocks of 1024</code></pre>
+<p>A hundred megabytes long, occupying zero blocks. The file is *sparse*: the filesystem recorded its length without allocating storage for the contents, because nothing has been written into them. Reads inside the hole return zeros, generated on demand.</p>
+<p>So there are two true sizes, and the standard tools split on which one they report:</p>
+<table><thead><tr><th>question</th><th>command</th><th>answer</th></tr></thead><tbody><tr><td>how long is the file</td><td><code>stat -c '%s'</code></td><td><code>104857600</code></td></tr><tr><td>how long is the file</td><td><code>ls -l</code></td><td><code>104857600</code></td></tr><tr><td>how much disk does it use</td><td><code>du -h</code></td><td><code>0</code></td></tr><tr><td>how much disk would it use if dense</td><td><code>du -h --apparent-size</code></td><td><code>100M</code></td></tr><tr><td>how many bytes does reading it yield</td><td><code>cat … | wc -c</code></td><td><code>104857600</code></td></tr></tbody></table>
+<p><code>du</code> is not wrong. <code>du</code> is documented to estimate file space usage, and the space usage is zero. The problem is that "how big is this" is answered by <code>du</code> in almost every script ever written, and almost none of them means allocation.</p>
+<div class="caja"><p><strong>The tool you reach for to size something up answers the one question your next step is not asking.</strong> A backup, an upload, a checksum and a hash all read bytes. <code>du</code> reports blocks. On ordinary files those agree, which is exactly why nobody notices the distinction until the file is sparse.</p></div>
+<h2 id="the-control-on-a-real-file-they-agree">The control: on a real file they agree</h2>
+<p>This is what makes the above a measurement of sparseness rather than of <code>du</code> being unreliable. A ten-megabyte file with actual random content in it:</p>
+<pre><code>real.bin   stat %s=10485760  blocks=10240
+du         : 10M
+du --app   : 10M
+tar of it  : 10496000 bytes</code></pre>
+<p>Every number agrees to within <code>tar</code>'s header padding. Side by side with the sparse file:</p>
+<pre><code>file         stat %s      du           du --apparent
+real.bin     10485760     10M          10M
+s100.bin     104857600    0            100M</code></pre>
+<p><code>du</code> tracks the apparent size faithfully for the dense file and reports <code>0</code> for the sparse one. Both are correct; they are answers to a question that only diverges in one case.</p>
+<h2 id="what-i-expected-to-find-and-did-not">What I expected to find, and did not</h2>
+<p>My hypothesis was that the damage would show up in <code>cp</code>: that copying a sparse file would materialise it, so a transfer sized at <code>0</code> would land as 100 MiB. <strong>It does not happen here.</strong> <code>cp</code> detected the holes and preserved them:</p>
+<pre><code>s100.bin   ls=104857600 bytes   du=0
+copy.bin   ls=104857600 bytes   du=0
+copy2.bin  ls=104857600 bytes   du=0</code></pre>
+<p><code>copy.bin</code> is a plain <code>cp</code>; <code>copy2.bin</code> is <code>cp --sparse=always</code>. Both stayed at zero blocks. GNU <code>cp</code> looks for runs of zeros by default and does the right thing, so the obvious damage case is already handled.</p>
+<p>The damage is therefore not in copying but in <strong>streaming</strong> — in any consumer that must produce the bytes rather than reproduce the file:</p>
+<pre><code>$ cat s100.bin | wc -c
+104857600</code></pre>
+<p>A hundred megabytes through the pipe, from a file <code>du</code> sizes at nothing. <code>tar</code>, <code>gzip</code>, <code>scp</code>, an HTTP upload, a hash, a <code>diff</code>: all of them read, so all of them see the apparent size. A <code>cp</code> to a filesystem that does not support holes would too, though that was not tested here.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<p>Ask <code>du</code> both ways and compare:</p>
+<pre><code>du -sh . ; du -sh --apparent-size .</code></pre>
+<pre><code>du -sh        : 1.0K
+du -sh --app  : 301M</code></pre>
+<p>If those two disagree, something underneath is sparse, and you now know which number your next step is going to care about. For a single file, <code>stat</code> says it in one line:</p>
+<pre><code>stat -c '%n: %s bytes, %b blocks' yourfile</code></pre>
+<p>Zero blocks and a non-zero size is the signature.</p>
+<h2 id="the-fix">The fix</h2>
+<h3>Decide which question you are asking, per use</h3>
+<p>There is no setting to change here, because nothing is misconfigured. The fix is to match the tool to the purpose:</p>
+<ul><li><strong>Will this fit on the destination?</strong> <code>du</code> — allocation is what fills a disk,</li></ul>
+<p>and a sparse file copied by a sparse-aware tool really does cost almost nothing.</p>
+<ul><li>**How long will the transfer take, how big is the archive, what will the</li></ul>
+<p>upload cost?** <code>du --apparent-size</code>, or better, the size reported by the tool that will do the reading.</p>
+<ul><li><strong>Is this file what I think it is?</strong> <code>stat -c '%s %b'</code>, both numbers.</li></ul>
+<h3>The fix to avoid</h3>
+<p>Do not standardise on <code>--apparent-size</code> everywhere to make the numbers "consistent". It is the right answer for transfer sizing and the wrong answer for capacity planning: it over-reports, and it over-reports most for exactly the files that cost nothing to store. A monitoring check switched to <code>--apparent-size</code> will page you about a disk that is nearly empty, and a capacity forecast built on it will buy storage you do not need.</p>
+<p>Equally, do not "fix" the file by filling in its holes to make the tools agree. That converts a free file into a real one in order to simplify a measurement.</p>
+<h3>If a size check must be authoritative, measure with the consumer</h3>
+<pre><code>tar cf - . | wc -c</code></pre>
+<p>No estimate, no model of the filesystem, and it costs one read. When the number matters — a quota, a billed transfer, an archive that must fit — ask the thing that is going to do the work.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>Both tools are right and they differ by 300,000×.</strong> There is no bug to</li></ol>
+<p>report and no behaviour that will change.</p>
+<ol><li><strong>They agree on every ordinary file</strong>, so the distinction is invisible until</li></ol>
+<p>the one file that matters is sparse.</p>
+<ol><li><strong>The obvious damage case is already handled</strong>, which makes the real one</li></ol>
+<p>harder to find: <code>cp</code> is careful, so people conclude sparseness is handled generally, and then <code>tar</code> or an upload is not.</p>
+<ol><li><strong>The honest check is two commands</strong>, and almost nobody runs the second.</li></ol>
+<p>The general form: <strong>"how big is it" is not one question.</strong> Length, allocation and bytes-on-read are three different numbers, and a tool that reports one of them is not failing to report the others.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11 on NTFS, Git Bash <code>MSYSTEM=MINGW64</code>, GNU coreutils <code>du</code>, <code>stat</code>, <code>truncate</code>, <code>cp</code> and <code>wc</code>, GNU <code>tar</code>, all as shipped with Git for Windows, 2026-11-28. Fixtures: a 100 MiB sparse file from <code>truncate -s 100M</code>, a 10 MiB dense file from <code>head -c 10485760 /dev/urandom</code>, and a one-byte file; all created in a scratch directory and deleted afterwards, with free space confirmed unchanged at 21G before and after. The <code>301M</code> apparent total is the directory containing the sparse file and its two copies. <code>tar</code>'s byte counts include its own block padding, which is why <code>10496000</code> exceeds <code>10485760</code>. Not measured: copying to a filesystem without sparse-file support, other <code>tar</code> implementations, and whether <code>du</code> on other platforms rounds differently — the one-byte file reported <code>1.0K</code> here against a 1024-byte block size, so small-file rounding is a separate effect from the sparse one and is not part of the claim.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

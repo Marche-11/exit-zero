@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ln -s exits 0 and makes a copy · Exit Zero</title>
+<meta name="description" content="`ln -s` succeeds, `test -L` says the result is not a symlink, and editing the target leaves the copy on the old contents. One setting makes it fail loudly.">
+<link rel="canonical" href="https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="ln -s exits 0 and makes a copy · Exit Zero">
+<meta property="og:description" content="`ln -s` succeeds, `test -L` says the result is not a symlink, and editing the target leaves the copy on the old contents. One setting makes it fail loudly.">
+<meta property="og:url" content="https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ln -s exits 0 and makes a copy · Exit Zero">
+<meta name="twitter:description" content="`ln -s` succeeds, `test -L` says the result is not a symlink, and editing the target leaves the copy on the old contents. One setting makes it fail loudly.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "ln -s exits 0 and makes a copy", "description": "`ln -s` succeeds, `test -L` says the result is not a symlink, and editing the target leaves the copy on the old contents. One setting makes it fail loudly.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "ln -s exits 0 and makes a copy"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#it-diverges-the-first-time-the-target-changes">It diverges the first time the target changes</a></li><li><a href="#the-control-linking-works-on-this-filesystem">The control: linking works on this filesystem</a></li><li><a href="#the-fix-make-it-fail-instead">The fix: make it fail instead</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>ln -s exits 0 and makes a copy</h1>
+<p class="resumen">The link is created, the command reports success, and the file it produced is an independent copy. It serves the right contents until the target changes, which is the point at which nobody is looking.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 5 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ echo 'version 1' &gt; target.txt
+$ ln -s target.txt link.txt
+$ echo $?
+0</code></pre>
+<p>Success. And then:</p>
+<pre><code>$ ls -l link.txt
+link.txt
+$ test -L link.txt &amp;&amp; echo 'is a symlink' || echo 'NOT a symlink'
+NOT a symlink
+$ readlink link.txt
+
+$ cat link.txt
+version 1</code></pre>
+<p>No <code>-&gt;</code> in the listing. <code>test -L</code> says it is not a symbolic link. <code>readlink</code> returns nothing. And <code>cat</code> returns the right contents, which is what makes this survive: at the moment you check, the file says what you wanted it to say.</p>
+<h2 id="it-diverges-the-first-time-the-target-changes">It diverges the first time the target changes</h2>
+<pre><code>$ echo 'version 2' &gt; target.txt
+$ cat target.txt
+version 2
+$ cat link.txt
+version 1</code></pre>
+<p>The "link" is a copy, taken at creation time. Everything that depends on it is now reading data that was correct once.</p>
+<p>This is the whole failure, and its shape is worth dwelling on: the thing was verified when it was created, it passed, and it became wrong later without anybody touching it. A dotfile symlinked into place, a <code>current</code> pointer next to a set of releases, a config file linked from a repository into an application directory — all of them work on the day they are set up.</p>
+<div class="caja"><p><strong>The check and the failure are separated in time.</strong> <code>cat link.txt</code> right after <code>ln -s</code> returns the correct contents, so every reasonable verification passes. The divergence is created by an edit to a different file, later, by someone who has no reason to think about the link.</p></div>
+<h2 id="the-control-linking-works-on-this-filesystem">The control: linking works on this filesystem</h2>
+<p>It would be easy to conclude the filesystem cannot link, and that is not the case. A hard link, same directory, same moment:</p>
+<pre><code>$ ln target.txt hard.txt
+$ echo $?
+0
+$ stat -c '%i' target.txt ; stat -c '%i' hard.txt ; stat -c '%h' target.txt
+inode target=3096224744551761 hard=3096224744551761 links=2</code></pre>
+<p>Same inode, link count 2 — a genuine second name for one file. And it tracks:</p>
+<pre><code>$ echo 'version 3' &gt; target.txt
+after edit: target=version 3 hard=version 3</code></pre>
+<p>So <code>ln</code> works, the filesystem supports linking, and <code>ln -s</code> specifically is the operation that quietly degrades. The emulation layer's default for symbolic links is to copy when it cannot create a native one, and creating a native one requires a privilege this session does not have.</p>
+<h2 id="the-fix-make-it-fail-instead">The fix: make it fail instead</h2>
+<p>The behaviour is selected by the <code>MSYS</code> environment variable, and one of its settings turns the silent copy into an error:</p>
+<pre><code>$ MSYS=winsymlinks:nativestrict ln -s target.txt link2.txt
+ln: failed to create symbolic link 'link2.txt': Operation not permitted
+$ echo $?
+1</code></pre>
+<pre><code>$ test -L link2.txt &amp;&amp; echo 'IS a symlink' || echo 'not a symlink'
+not a symlink
+$ cat link2.txt
+cat: link2.txt: No such file or directory</code></pre>
+<p>Exit 1, a clear message, and <strong>no file created</strong>. That is strictly better than a copy: a build that needed a symlink now stops, with the reason, instead of producing something that works today.</p>
+<p><code>MSYS</code> was unset for the failing measurements above:</p>
+<pre><code>MSYS=&lt;unset&gt;</code></pre>
+<p>so the copying behaviour is the default here, not something previously configured.</p>
+<h3>Why "nativestrict" and not the lenient native mode</h3>
+<p>There is a non-strict native setting as well, which attempts a real symlink and falls back. The fallback is the problem — it is the behaviour this page is about, just reached by a different route. If a symlink matters enough to create, it matters enough to hear about when it cannot be created. Prefer the setting that fails.</p>
+<h3>What to do when it does fail</h3>
+<p>The honest answer is that <code>ln -s</code> needs a privilege this account does not have, and the fix is to stop needing the symlink rather than to acquire the privilege:</p>
+<ul><li>If it is a build artefact, copy it explicitly and make the copy a build step</li></ul>
+<p>that re-runs. A copy you know about and regenerate is fine; a copy you believe is a link is not.</p>
+<ul><li>If it is a config file, have the application read the real path, or generate</li></ul>
+<p>the file.</p>
+<ul><li>If it is a <code>latest</code> pointer, write the target's name into a small text file</li></ul>
+<p>and resolve it at use time.</p>
+<p><strong>Do not</strong> reach for elevated privileges or developer-mode toggles to make <code>ln -s</code> work, on the strength of a note like this one. That trades a visible inconvenience for a machine-wide change to how linking is permitted, and the inconvenience was telling you something true: on this account, symlinks are not available. Design for that or move the work somewhere they are.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<pre><code>ln -s target probe &amp;&amp; test -L probe &amp;&amp; echo real || echo COPY</code></pre>
+<p>If it prints <code>COPY</code>, every <code>ln -s</code> on this machine is producing independent files. And to audit links that already exist:</p>
+<pre><code>find . -type l</code></pre>
+<p>Real symlinks only. Anything you created with <code>ln -s</code> that does not appear in that listing is a copy — which also means <code>find . -type l</code> returning nothing in a tree full of intended links is the finding, not a clean result.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>Exit 0, and the contents are right.</strong> Nothing is observably wrong until</li></ol>
+<p>the target is edited.</p>
+<ol><li><strong>The verification you would write passes.</strong> Reading the link immediately</li></ol>
+<p>after creating it is the natural check and it cannot fail.</p>
+<ol><li><strong>The failure arrives later and elsewhere.</strong> Editing <code>target.txt</code> breaks</li></ol>
+<p><code>link.txt</code>, and nothing connects the two events.</p>
+<ol><li><strong>A near neighbour works perfectly.</strong> <code>ln</code> without <code>-s</code> produces a real,</li></ol>
+<p>tracking link on the same filesystem in the same directory, which makes it reasonable to assume <code>ln -s</code> did too.</p>
+<ol><li><strong>There is a setting that converts it into a loud failure</strong>, off by default.</li></ol>
+<p>The general form: <strong>when an operation cannot be performed, find out whether the tool refuses or substitutes.</strong> A substitution that satisfies the immediate check is harder to find than an outright failure, and it is the kind of help that costs the most.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11 on NTFS, Git Bash <code>MSYSTEM=MINGW64</code> with <code>MSYS</code> unset, GNU coreutils <code>ln</code>, <code>stat</code> and <code>readlink</code>, GNU <code>find</code>, 2026-11-28. Fixtures are three small text files in a scratch directory, created and edited by the commands quoted above. The account running this had no privilege to create native symbolic links, which is why <code>nativestrict</code> reported <code>Operation not permitted</code>; on an account or session that does have it, <code>ln -s</code> would create a real symlink and none of this would reproduce — that case was <strong>not</strong> measured here, and it is the reason the detection command above is worth running rather than assuming either outcome. No claim is made about <code>git</code>'s own handling of symlinks in a checkout, which is a separate setting and was not tested.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

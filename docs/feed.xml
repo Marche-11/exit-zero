@@ -12,6 +12,18 @@
 <description>Python&#x27;s default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.</description>
 </item>
 <item>
+<title>ln -s exits 0 and makes a copy</title>
+<link>https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html</guid>
+<description>`ln -s` succeeds, `test -L` says the result is not a symlink, and editing the target leaves the copy on the old contents. One setting makes it fail loudly.</description>
+</item>
+<item>
+<title>join drops a row that is in both files</title>
+<link>https://exit-zero.dev/join-drops-a-row-that-is-in-both-files.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/join-drops-a-row-that-is-in-both-files.html</guid>
+<description>Two tables with the same four keys, sorted under different locales. `join` emits three rows and `comm` reports one line as unique to both files at once.</description>
+</item>
+<item>
 <title>Git Bash rewrites any argument that starts with a slash</title>
 <link>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</guid>
@@ -22,6 +34,12 @@
 <link>https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/find-exec-hides-the-failure-that-xargs-reports.html</guid>
 <description>`find -exec false \;` exits 0. The same work with `-exec false {} +` exits 1 and through `xargs` exits 123. One character of syntax decides.</description>
+</item>
+<item>
+<title>du says 1.0K, tar says 300 MB</title>
+<link>https://exit-zero.dev/du-says-1k-tar-says-300mb.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/du-says-1k-tar-says-300mb.html</guid>
+<description>A sparse file reads as 100 MiB and occupies no blocks. `du -sh` reports the directory as 1.0K; piping it through `tar` produces 314,583,040 bytes.</description>
 </item>
 <item>
 <title>curl exits 0 when the server says 404</title>
