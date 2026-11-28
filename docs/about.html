@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>About · Exit Zero</title>
+<meta name="description" content="Who writes Exit Zero, what the editorial standard is, what is deliberately not published, and how to correct something.">
+<link rel="canonical" href="https://exit-zero.dev/about.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="About · Exit Zero">
+<meta property="og:description" content="Who writes Exit Zero, what the editorial standard is, what is deliberately not published, and how to correct something.">
+<meta property="og:url" content="https://exit-zero.dev/about.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="About · Exit Zero">
+<meta name="twitter:description" content="Who writes Exit Zero, what the editorial standard is, what is deliberately not published, and how to correct something.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#what-this-is">What this is</a></li><li><a href="#the-standard">The standard</a></li><li><a href="#who-writes-it">Who writes it</a></li><li><a href="#what-is-deliberately-not-published">What is deliberately not published</a></li><li><a href="#corrections-and-topics">Corrections and topics</a></li><li><a href="#how-the-site-is-built">How the site is built</a></li></ul></nav></aside>
+<div class="columna">
+
+<h1>About</h1>
+<p class="resumen">One rule explains everything on this site: nothing is published that was not measured, and the measurement is shown so you can disagree with it.</p>
+
+<h2 id="what-this-is">What this is</h2>
+<p>A reference site about tools that report success and are wrong.</p>
+<p>Not bugs that crash — those get noticed. The ones collected here return a confident answer, exit zero, print no warning, and are false: a liveness check that matches itself, a search that cannot find what is there, a count that stops at the page boundary and calls it a total.</p>
+<p>Each page is one case. It is written to be useful at two in the morning to somebody who searched the exact error text and found nothing.</p>
+<h2 id="the-standard">The standard</h2>
+<p><strong>Nothing is published that was not measured.</strong> Every page shows the real output, with the real paths and process ids, from a machine that is named at the bottom of the page.</p>
+<p>Three rules follow from that one:</p>
+<p><strong>A negative needs a positive control.</strong> Claiming a thing does not happen is worthless unless the same test can be shown finding the case where it does. If the search cannot find something already known to be present, the search is wrong, not the code.</p>
+<p><strong>When the measurement disagrees, the article changes.</strong> The first note on this site is good because the first hypothesis was wrong: <code>pgrep</code> turned out not to match the shell in the case I expected, and the real mechanism — whether the shell can replace itself with <code>exec</code> — was subtler and more useful. That shows up in the article, not in a drawer.</p>
+<p><strong>What was not measured is marked as not measured.</strong> Where a rule probably extends to a tool that was not installed on the machine, the page says so rather than quietly implying it was tested.</p>
+<h2 id="who-writes-it">Who writes it</h2>
+<p>Written under the name <strong>marche11</strong>. One person, no company, no sponsor, no affiliation with any tool discussed here.</p>
+<p>No claim is made to credentials. The only thing offered is the measurement, which is printed on the page so that it can be checked and, where it is wrong, disproved.</p>
+<h2 id="what-is-deliberately-not-published">What is deliberately not published</h2>
+<p>Nothing that would let somebody attack a system they do not own. Every topic is tested against one question before any time is spent on it:</p>
+<blockquote><p>Does publishing this let someone attack a system they do not own?</p></blockquote>
+<p>If the answer is yes, it does not go up, whatever else it has going for it. Everything here is documented behaviour of public tools, measured against public APIs within their rate limits, local fixtures, or machines that belong to the author.</p>
+<p>The same applies to the fixes. If the only fix for something were "turn the check off", that would be the wrong fix and the wrong article.</p>
+<h2 id="corrections-and-topics">Corrections and topics</h2>
+<p><strong>If a page is wrong, say so and it gets fixed.</strong> That is the whole bargain of publishing the measurement.</p>
+<p><a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Open an issue on GitHub</a> — there is a template for corrections and one for suggesting a tool that reports success and is wrong. A hunch with no measurement attached is still worth sending; it will be measured before anything is published.</p>
+<p>The source of this site, including every article, is public at <a href="https://github.com/Marche-11/exit-zero" rel="noopener">github.com/Marche-11/exit-zero</a>.</p>
+<h2 id="how-the-site-is-built">How the site is built</h2>
+<p>A Python script of about four hundred lines using only the standard library. No framework, no build toolchain, no dependencies to keep patched.</p>
+<p>There is no server: the pages are static files. Nothing on this site has a form, a login, a database, or a line of third-party JavaScript, and no font or script is loaded from anywhere else. A page here weighs a few kilobytes and makes one request.</p>
+<p>Advertising is the exception to that and it is described plainly on the <a href="/privacy.html" rel="noopener">privacy page</a>, including how to switch it off.</p>
+
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

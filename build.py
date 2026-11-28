@@ -301,7 +301,7 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 <p>%(nombre)s &mdash; every page states how the claim was measured and links the
 source. Nothing is published that could let anyone attack a system they do not
 own.</p>
-<p><a href="/">Index</a> &middot; <a href="/privacy.html">Privacy</a></p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
 </div></footer>
 <script>
 /* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
@@ -406,6 +406,7 @@ def main() -> None:
     ).hexdigest()[:10]
 
     arts = []
+    pags = []
     for f in sorted(os.listdir(CONTENIDO)):
         if not f.endswith(".md") or f.startswith("_"):
             continue
@@ -421,6 +422,8 @@ def main() -> None:
         if es_art:
             arts.append((meta.get("fecha", ""), ruta,
                          meta["titulo"], meta["descripcion"]))
+        else:
+            pags.append(ruta)
         n = len(meta["descripcion"])
         aviso = "" if n <= 160 else "  <-- meta de %d, se corta en Google" % n
         print("  %-36s %s%s" % (ruta, meta["titulo"][:44], aviso))
@@ -448,6 +451,9 @@ def main() -> None:
     for f, ruta, _, _ in arts:
         sm.append("<url><loc>%s/%s</loc><lastmod>%s</lastmod></url>"
                   % (base, ruta, f or hoy))
+    for ruta in sorted(pags):
+        sm.append("<url><loc>%s/%s</loc><lastmod>%s</lastmod><priority>0.3</priority></url>"
+                  % (base, ruta, hoy))
     sm.append("</urlset>")
     io.open(os.path.join(SALIDA, "sitemap.xml"), "w",
             encoding="utf-8").write("\n".join(sm))
