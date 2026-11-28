@@ -233,6 +233,7 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 <meta name="description" content="%(desc)s">
 <link rel="canonical" href="%(canonica)s">
 <meta name="author" content="%(autor)s">
+%(verif)s
 <meta property="og:type" content="%(og_tipo)s">
 <meta property="og:site_name" content="%(nombre)s">
 <meta property="og:locale" content="en_US">
@@ -317,6 +318,9 @@ own.</p>
         "meta_fecha": meta_fecha,
         "cuerpo": cuerpo,
         "autor": html.escape(cfg["autor"], quote=True),
+        "verif": ('<meta name="google-site-verification" content="%s">'
+                  % html.escape(cfg["verificacion_google"], quote=True)
+                  if cfg.get("verificacion_google") else ""),
         "og_tipo": "article" if es_articulo else "website",
         "abre_art": '<article>' if es_articulo else "",
         "cierra_art": "</article>" if es_articulo else "",

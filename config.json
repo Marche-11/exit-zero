@@ -9,5 +9,6 @@
   "adsense_cliente": "",
   "adsense_pub": "",
   "lede": "A check that passes is not the same as a thing that works. These are specific, reproducible cases where a tool returned a confident wrong answer: a liveness check that matched itself, a search that could not find what was there, a count that stopped short without saying so. Every page shows the measurement, and the control that proves the measurement.",
-  "resumen_portada": "A check that passes is not the same as a thing that works."
+  "resumen_portada": "A check that passes is not the same as a thing that works.",
+  "verificacion_google": "jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs"
 }
