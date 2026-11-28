@@ -482,8 +482,30 @@ def main() -> None:
                       '<a href="/">The index</a> lists every note on the site.</p>',
                es_articulo=False))
 
-    io.open(os.path.join(SALIDA, "robots.txt"), "w", encoding="utf-8").write(
-        "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % base)
+    # Politica mixta: entran los rastreadores que responden CITANDO con un
+    # enlace visible (traen lectores de vuelta); quedan fuera los que solo
+    # absorben el texto para entrenar. robots.txt es voluntario: lo respetan
+    # los que se portan bien, y no es una medida de seguridad.
+    citan = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot",
+             "OAI-SearchBot", "ChatGPT-User",
+             "ClaudeBot", "Claude-SearchBot", "Claude-User",
+             "PerplexityBot", "Perplexity-User"]
+    solo_entrenan = ["GPTBot", "Google-Extended", "Applebot-Extended",
+                     "anthropic-ai", "CCBot", "Bytespider", "Amazonbot",
+                     "meta-externalagent", "FacebookBot", "Diffbot",
+                     "Omgilibot", "omgili", "ImagesiftBot", "Timpibot",
+                     "PanguBot", "Webzio-Extended", "cohere-ai", "AI2Bot"]
+    r = ["# Quien cita con un enlace visible puede entrar."]
+    for b in citan:
+        r += ["User-agent: " + b, "Allow: /", ""]
+    r += ["# Quien solo recoge texto para entrenar, no.",
+          "# Es una peticion, no un candado: solo la respeta quien quiere."]
+    for b in solo_entrenan:
+        r += ["User-agent: " + b, "Disallow: /", ""]
+    r += ["# Cualquier otro.", "User-agent: *", "Allow: /", "",
+          "Sitemap: %s/sitemap.xml" % base]
+    io.open(os.path.join(SALIDA, "robots.txt"), "w",
+            encoding="utf-8").write(chr(10).join(r) + chr(10))
     if cfg.get("adsense_pub"):
         io.open(os.path.join(SALIDA, "ads.txt"), "w", encoding="utf-8").write(
             "google.com, %s, DIRECT, f08c47fec0942fa0\n" % cfg["adsense_pub"])
