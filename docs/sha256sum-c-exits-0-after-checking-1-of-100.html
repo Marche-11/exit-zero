@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>sha256sum -c exits 0 after checking 1 of 100 · Exit Zero</title>
+<meta name="description" content="A 100-line manifest with 99 unparseable lines verifies successfully. With `--status` there is no output at all, and the exit code is 0.">
+<link rel="canonical" href="https://exit-zero.dev/sha256sum-c-exits-0-after-checking-1-of-100.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="sha256sum -c exits 0 after checking 1 of 100 · Exit Zero">
+<meta property="og:description" content="A 100-line manifest with 99 unparseable lines verifies successfully. With `--status` there is no output at all, and the exit code is 0.">
+<meta property="og:url" content="https://exit-zero.dev/sha256sum-c-exits-0-after-checking-1-of-100.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="sha256sum -c exits 0 after checking 1 of 100 · Exit Zero">
+<meta name="twitter:description" content="A 100-line manifest with 99 unparseable lines verifies successfully. With `--status` there is no output at all, and the exit code is 0.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "sha256sum -c exits 0 after checking 1 of 100", "description": "A 100-line manifest with 99 unparseable lines verifies successfully. With `--status` there is no output at all, and the exit code is 0.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/sha256sum-c-exits-0-after-checking-1-of-100.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "sha256sum -c exits 0 after checking 1 of 100"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#it-gets-quieter">It gets quieter</a></li><li><a href="#the-controls-it-is-strict-about-everything-else">The controls: it is strict about everything else</a></li><li><a href="#which-junk-counts-as-junk">Which junk counts as junk</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fix">The fix</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>sha256sum -c exits 0 after checking 1 of 100</h1>
+<p class="resumen">An integrity check that verified one file out of a hundred and reported success. The tool is strict about every kind of failure except the one where it could not read the line, which it downgrades to a warning on stderr.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 6 min read</p>
+<h2 id="the-symptom">The symptom</h2>
+<p>A manifest of one hundred lines. One is a real checksum; the other ninety-nine are not:</p>
+<pre><code>$ wc -l &lt; big.sha256
+100
+$ sha256sum -c big.sha256
+a.txt: OK
+sha256sum: WARNING: 99 lines are improperly formatted
+$ echo $?
+0</code></pre>
+<p>One file verified. Ninety-nine lines skipped. <strong>Exit 0.</strong></p>
+<p>A CI step written as <code>sha256sum -c manifest.sha256 || exit 1</code> passes. The only evidence that anything was skipped is a line on stderr, and the count of files actually checked appears nowhere in the exit status.</p>
+<h2 id="it-gets-quieter">It gets quieter</h2>
+<p>The flags a script would reasonably use to reduce noise remove the last signal. <code>--quiet</code> suppresses the <code>OK</code> lines:</p>
+<pre><code>$ sha256sum --quiet -c big.sha256
+sha256sum: WARNING: 99 lines are improperly formatted
+$ echo $?
+0</code></pre>
+<p>And <code>--status</code>, which exists precisely so a script can branch on the exit code, prints nothing whatsoever:</p>
+<pre><code>$ sha256sum --status -c big.sha256
+$ echo $?
+0</code></pre>
+<p>No output. Exit 0. A hundred-line integrity manifest, one line verified, and a completely clean run.</p>
+<div class="caja"><p><strong>The flag designed for scripting is the one that discards the only warning.</strong> <code>--status</code> is correct in its own terms — it reports whether the checks that ran passed — and the number of checks that ran is not part of what it reports.</p></div>
+<h2 id="the-controls-it-is-strict-about-everything-else">The controls: it is strict about everything else</h2>
+<p>This matters, because "<code>sha256sum</code> is lax" would be false. It refuses in every other failure mode I could construct.</p>
+<p>A corrupted file:</p>
+<pre><code>$ sha256sum --ignore-missing -c all.sha256
+a.txt: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+sha256sum: all.sha256: no file was verified
+$ echo $?
+1</code></pre>
+<p>Missing files, with plain <code>-c</code>:</p>
+<pre><code>$ sha256sum -c all.sha256
+sha256sum: a.txt: No such file or directory
+a.txt: FAILED open or read
+sha256sum: b.txt: No such file or directory
+b.txt: FAILED open or read
+sha256sum: WARNING: 2 listed files could not be read
+$ echo $?
+1</code></pre>
+<p><code>--ignore-missing</code> when *nothing* is present — note it does not silently pass:</p>
+<pre><code>$ sha256sum --ignore-missing -c all.sha256
+sha256sum: all.sha256: no file was verified
+$ echo $?
+1</code></pre>
+<p>A manifest where *no* line parses:</p>
+<pre><code>$ sha256sum -c bad.sha256
+sha256sum: bad.sha256: no properly formatted SHA256 checksum lines found
+$ echo $?
+1</code></pre>
+<p>And the ordinary case, working correctly:</p>
+<pre><code>$ sha256sum -c all.sha256
+a.txt: OK
+b.txt: OK
+$ echo $?
+0</code></pre>
+<p>So every count-of-zero is caught and every mismatch is caught. The gap is precisely "some lines parsed and some did not" — and one line parsing is enough to make the run a success.</p>
+<h2 id="which-junk-counts-as-junk">Which junk counts as junk</h2>
+<p>Measured one line at a time against a known-good first line:</p>
+<pre><code>junk=[this is not a checksum line ] -&gt; a.txt: OK sha256sum: WARNING: 1 line is improperly formatted exit=0
+junk=[# a comment                 ] -&gt; a.txt: OK exit=0
+junk=[deadbeef b.txt              ] -&gt; a.txt: OK sha256sum: WARNING: 1 line is improperly formatted exit=0
+junk=[                            ] -&gt; a.txt: OK sha256sum: WARNING: 1 line is improperly formatted exit=0</code></pre>
+<p><code>#</code> comments are accepted silently and legitimately. Prose, a blank line, and a checksum of the wrong length all become warnings. The third row is the one to look at: <code>deadbeef b.txt</code> has the *shape* of a manifest entry — a hex token and a filename — and <code>b.txt</code> was simply never checked.</p>
+<p>That is how this arrives in real life. Not as a file full of prose, but as a manifest assembled by a script, or concatenated from several sources, or edited by hand, where a subset of entries are subtly the wrong format and the rest are fine.</p>
+<p>A worked example of the same thing from a different cause — a manifest saved with Windows line endings:</p>
+<pre><code>$ sha256sum -c crlf.sha256
+sha256sum: 'a.txt'$'\r': No such file or directory
+a.txt: FAILED open or read
+sha256sum: 'b.txt'$'\r': No such file or directory
+b.txt: FAILED open or read
+sha256sum: WARNING: 2 listed files could not be read
+$ echo $?
+1</code></pre>
+<p>Here it fails loudly, because the lines parsed and the filenames — carriage return included — did not exist. Worth knowing that a <a href="/a-trailing-carriage-return-hides-inside-the-value.html" rel="noopener">carriage return is visible in this output</a> as <code>$'\r'</code>, which is more than most tools give you.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<p>Count what you asked for against what was confirmed:</p>
+<pre><code>$ echo "manifest non-comment lines: $(grep -cv '^#' big.sha256)"
+manifest non-comment lines: 100
+$ echo "lines reported OK         : $(sha256sum -c big.sha256 2&gt;/dev/null | grep -c ': OK$')"
+lines reported OK         : 1</code></pre>
+<p>Two numbers. If they differ, the verification did not cover the manifest. This is the check worth putting in a pipeline, because it asserts the thing you actually care about — *every* entry was verified — which no exit code here reports.</p>
+<h2 id="the-fix">The fix</h2>
+<h3><code>--strict</code></h3>
+<p>This is the whole answer, and it is one word:</p>
+<pre><code>$ sha256sum --strict -c big.sha256
+a.txt: OK
+sha256sum: WARNING: 99 lines are improperly formatted
+$ echo $?
+1</code></pre>
+<p>Same output, exit <strong>1</strong>. <code>--strict</code> promotes improperly formatted lines from a warning to a failure. If you are verifying integrity in an automated context, there is no good reason to omit it: a manifest line you cannot parse is a line you cannot trust, and a manifest you cannot fully parse is not a manifest.</p>
+<h3>Assert the count as well as the status</h3>
+<p><code>--strict</code> catches malformed lines. It does not catch a manifest that is *correct* but shorter than you expected — a build step that wrote 40 entries instead of 100 produces a perfectly valid manifest that verifies perfectly. If the number of artefacts is known, check it:</p>
+<pre><code>test "$(grep -c ': OK$' &lt;&lt;&lt; "$output")" -eq "$expected" || exit 1</code></pre>
+<h3>The fix to avoid</h3>
+<p>Do not quiet the warning. <code>--quiet</code> keeps it, <code>--status</code> removes it, and <code>2&gt;/dev/null</code> removes it — and in all three cases the exit code stays 0, so silencing the output silences the only thing that was telling you the truth. If the warnings are noisy, the manifest is wrong; fix the manifest.</p>
+<p>And do not reach for <code>--ignore-missing</code> to make a failing check pass. It is there for the legitimate case of verifying a subset you have deliberately downloaded, and it is measured above as still refusing when nothing at all was verified. Using it to get past "No such file or directory" converts a question about which files exist into a silence about it.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>Exit 0 after verifying one per cent of the manifest.</strong> Not a partial</li></ol>
+<p>status, not a non-zero-with-warnings: success.</p>
+<ol><li><strong>The scripting flag is the quietest.</strong> <code>--status</code> exists to be used from</li></ol>
+<p>scripts and produces no output in this case at all.</p>
+<ol><li><strong>The tool is strict everywhere else</strong>, which makes it reasonable to assume</li></ol>
+<p>it is strict here.</p>
+<ol><li><strong>A malformed entry can look well-formed.</strong> <code>deadbeef b.txt</code> reads like a</li></ol>
+<p>manifest line.</p>
+<ol><li><strong>The one-word fix is off by default.</strong> <code>--strict</code> exists, works, and is</li></ol>
+<p>absent from most of the <code>sha256sum -c</code> invocations anyone has ever written.</p>
+<p>The general form: <strong>an exit code reports on the work that was attempted, not on the work you intended.</strong> When the quantity matters, the quantity has to be asserted separately — nothing in a success status counts for you.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU coreutils <code>sha256sum</code> as shipped with Git for Windows, 2026-11-28. Fixtures are two small text files and several manifests built from them in a scratch directory: a valid two-entry manifest, a 100-line file consisting of one valid entry and 99 lines reading <code>garbage-line-N</code>, a manifest of only malformed lines, and a CRLF copy made with <code>sed</code>. Every exit code quoted was read with <code>echo $?</code> immediately after the command. <code>md5sum</code> was not tested, though it shares this implementation; the claims here are about <code>sha256sum</code> as measured. No claim is made about BusyBox, BSD or macOS checksum utilities, none of which were available.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

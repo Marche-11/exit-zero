@@ -2,6 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://exit-zero.dev/</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/write-returns-11-the-file-is-13-bytes.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/tar-extracts-nothing-and-exits-0.html</loc><lastmod>2026-11-28</lastmod></url>
+<url><loc>https://exit-zero.dev/sha256sum-c-exits-0-after-checking-1-of-100.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/join-drops-a-row-that-is-in-both-files.html</loc><lastmod>2026-11-28</lastmod></url>
 <url><loc>https://exit-zero.dev/git-bash-rewrites-arguments-that-start-with-a-slash.html</loc><lastmod>2026-11-28</lastmod></url>

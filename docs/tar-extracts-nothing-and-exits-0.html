@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tar extracts nothing and exits 0 · Exit Zero</title>
+<meta name="description" content="`tar xf --strip-components=5` on a three-file archive extracts zero files and reports success. Every member was discarded for being too shallow.">
+<link rel="canonical" href="https://exit-zero.dev/tar-extracts-nothing-and-exits-0.html">
+<meta name="author" content="marche11">
+<meta name="google-site-verification" content="jxfcL8G7CmvoRTqnetFKWivoej2C0XT2tWAvVPLKyVs">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Exit Zero">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="tar extracts nothing and exits 0 · Exit Zero">
+<meta property="og:description" content="`tar xf --strip-components=5` on a three-file archive extracts zero files and reports success. Every member was discarded for being too shallow.">
+<meta property="og:url" content="https://exit-zero.dev/tar-extracts-nothing-and-exits-0.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="tar extracts nothing and exits 0 · Exit Zero">
+<meta name="twitter:description" content="`tar xf --strip-components=5` on a three-file archive extracts zero files and reports success. Every member was discarded for being too shallow.">
+<meta name="theme-color" content="#0f8a4a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e12" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/estilo.css?v=7dd2302d02">
+<link rel="alternate" type="application/rss+xml" title="Exit Zero" href="/feed.xml">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f8a4a'/%3E%3Ctext x='16' y='23' font-family='ui-monospace,monospace' font-size='20' font-weight='700' fill='%23fff' text-anchor='middle'%3E0%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "tar extracts nothing and exits 0", "description": "`tar xf --strip-components=5` on a three-file archive extracts zero files and reports success. Every member was discarded for being too shallow.", "datePublished": "2026-11-28", "dateModified": "2026-11-28", "inLanguage": "en", "isAccessibleForFree": true, "author": {"@type": "Person", "name": "marche11", "url": "https://exit-zero.dev/"}, "publisher": {"@type": "Organization", "name": "Exit Zero", "url": "https://exit-zero.dev/"}, "mainEntityOfPage": {"@type": "WebPage", "@id": "https://exit-zero.dev/tar-extracts-nothing-and-exits-0.html"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Exit Zero", "item": "https://exit-zero.dev/"}, {"@type": "ListItem", "position": 2, "name": "tar extracts nothing and exits 0"}]}</script>
+
+</head>
+<body>
+<header><div class="envoltura">
+<a class="marca" href="/">Exit Zero</a><span>it said success</span>
+</div></header>
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-archive">The archive</a></li><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-controls-tar-is-not-generally-quiet">The controls: <code>tar</code> is not generally quiet</a></li><li><a href="#why-this-happens-to-be-defensible">Why this happens to be defensible</a></li><li><a href="#how-it-actually-bites">How it actually bites</a></li><li><a href="#detect-it-in-ten-seconds">Detect it in ten seconds</a></li><li><a href="#the-fix">The fix</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
+<article>
+<h1>tar extracts nothing and exits 0</h1>
+<p class="resumen">Members whose paths are shorter than the strip count are dropped, not extracted at a shorter name and not reported. The count of files that came out is the only thing that notices, and nothing prints it.</p>
+<p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 5 min read</p>
+<h2 id="the-archive">The archive</h2>
+<p>Three files at three different depths, in an archive built here:</p>
+<pre><code>$ tar tf bundle.tar
+src/
+src/deep/
+src/deep/deeper/
+src/deep/deeper/low.txt
+src/deep/mid.txt
+src/top.txt</code></pre>
+<h2 id="the-symptom">The symptom</h2>
+<pre><code>$ tar xf bundle.tar -C out --strip-components=2
+$ echo $?
+0
+$ find out -type f | sort
+out/deeper/low.txt
+out/mid.txt
+files extracted: 2 of 3</code></pre>
+<p>Exit 0, no output, no warning, and <code>src/top.txt</code> is gone. It had two path components; stripping two left nothing to extract it as, so it was discarded.</p>
+<p>Push the number up and the archive empties out, monotonically, in silence:</p>
+<pre><code>strip=0   exit=0  files extracted=3 of 3
+strip=1   exit=0  files extracted=3 of 3
+strip=2   exit=0  files extracted=2 of 3
+strip=3   exit=0  files extracted=1 of 3
+strip=5   exit=0  files extracted=0 of 3
+strip=99  exit=0  files extracted=0 of 3</code></pre>
+<p><code>--strip-components=99</code> extracts nothing at all and reports success.</p>
+<div class="caja"><p><strong>There is no number too large to be accepted, and no result too empty to be a success.</strong> A deployment step that unpacks an archive and finds the directory empty gets the same exit status as one that unpacked everything.</p></div>
+<h2 id="the-controls-tar-is-not-generally-quiet">The controls: <code>tar</code> is not generally quiet</h2>
+<p>It would be wrong to conclude <code>tar</code> does not report problems. Asked for a member that is not there:</p>
+<pre><code>$ tar xf bundle.tar -C out nosuchmember.txt
+tar: nosuchmember.txt: Not found in archive
+tar: Exiting with failure status due to previous errors
+$ echo $?
+2</code></pre>
+<p>Given a truncated archive:</p>
+<pre><code>$ tar tf trunc.tar
+tar: This does not look like a tar archive
+tar: Exiting with failure status due to previous errors
+$ echo $?
+2</code></pre>
+<p>Both exit 2, both say why. And at <code>strip=0</code> and <code>strip=1</code> all three files arrive, so extraction itself works fine. The silence is specific to members discarded by <code>--strip-components</code>.</p>
+<h2 id="why-this-happens-to-be-defensible">Why this happens to be defensible</h2>
+<p><code>--strip-components</code> exists because archives are usually published with a single top-level directory — <code>project-1.4.2/</code> — and you want the contents, not the wrapper. Stripping one component is the idiomatic way to unpack such a tarball into a target directory you have already chosen.</p>
+<p>Dropping a too-shallow member is arguably the only sensible behaviour: there is no name left to give it. The alternative would be to invent one or to refuse the whole operation, and <code>tar</code> does neither. What it also does not do is mention it.</p>
+<p>That is the shape worth remembering: the behaviour is reasonable, the silence is the problem, and nothing about this will ever be fixed because nothing is broken.</p>
+<h2 id="how-it-actually-bites">How it actually bites</h2>
+<p>The number is usually chosen by looking at a path. Someone runs <code>tar tf</code>, sees <code>project-1.4.2/src/main.c</code>, and counts. If the archive is uniform that works. Archives are not always uniform — a top-level <code>README</code>, <code>LICENSE</code> or <code>checksums.txt</code> sitting beside the wrapper directory is extremely common, and those are exactly the members at depth 1 that a <code>--strip-components=1</code> drops while everything else arrives correctly.</p>
+<p>The result is a successful unpack that is missing precisely the files whose absence is least likely to break the build immediately and most likely to matter later: the licence, the manifest, the notice file.</p>
+<h2 id="detect-it-in-ten-seconds">Detect it in ten seconds</h2>
+<p>Count the files in the archive and the files on disk:</p>
+<pre><code>tar tf bundle.tar | grep -vc '/$'
+find out -type f | wc -l</code></pre>
+<p>The first counts members that are not directories; the second counts what arrived. If they disagree, <code>--strip-components</code> ate the difference. Running this as a build step is two lines and turns a silent discard into a failure of your own making.</p>
+<h2 id="the-fix">The fix</h2>
+<h3>Look at the archive before choosing the number</h3>
+<pre><code>$ tar tf bundle.tar | grep -vc '/$'
+3
+$ tar tf bundle.tar | awk -F/ '{print NF-1}' | sort -u
+1 2 3</code></pre>
+<p>The first line counts the members that are files. The second reports the distinct numbers of path separators present — here <code>1 2 3</code>, meaning members live at three different depths. A member with *n* separators has *n+1* components, so <code>--strip-components=2</code> is already enough to discard everything in the <code>1</code> group. If that list has more than one entry, no single strip value is right for all of them, and you know it before extracting rather than after.</p>
+<h3>Prefer <code>-C</code> for choosing where things land</h3>
+<p>If the goal is "put the contents in this directory", that is what <code>-C</code> is for, and it does not discard anything:</p>
+<pre><code>tar xf bundle.tar -C out</code></pre>
+<p>Measured above as <code>strip=0</code>: three of three files. You get the wrapper directory as well, which is usually a cosmetic complaint rather than a reason to risk dropping members.</p>
+<h3>The fix to avoid</h3>
+<p>Do not tune <code>--strip-components</code> upward until the paths look right. That is the natural debugging loop — extract, look at the paths, increase the number, extract again — and each increment silently deletes another layer of the archive from the result. The paths looking right is not evidence that the contents are complete; the two measurements above are.</p>
+<p>Equally, do not wrap it in <code>|| echo failed</code> and consider it covered. The exit status is 0 in every row of that table, including the one where nothing was extracted.</p>
+<h3>If the archive is genuinely non-uniform</h3>
+<p>Extract it whole and move what you want, or extract twice with different strip values and different <code>-C</code> targets. Two commands that each do something verifiable beat one command that silently does less than you asked.</p>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
+<ol><li><strong>Zero files extracted, exit 0.</strong> There is no row of the sweep where the</li></ol>
+<p>status reflects the loss.</p>
+<ol><li><strong>It degrades gradually.</strong> At <code>strip=2</code> you lose one file out of three,</li></ol>
+<p>which is far more dangerous than losing all of them, because the result looks like it worked.</p>
+<ol><li><strong>The number is chosen by eye</strong>, from a path, and the files it drops are the</li></ol>
+<p>ones not in that path.</p>
+<ol><li><strong><code>tar</code> reports other problems clearly</strong>, exiting 2 with a message, which</li></ol>
+<p>makes the silence here easy to mistake for an absence of problems.</p>
+<ol><li><strong>The files most likely to be dropped are top-level metadata</strong> — licences,</li></ol>
+<p>manifests, checksums — whose absence breaks nothing until it matters.</p>
+<p>The general form: <strong>an option that filters is an option that can filter everything.</strong> When a flag's job is to discard, the useful question is not whether it worked but how much it discarded, and that number is rarely in the output.</p>
+<h2 id="measured-on">Measured on</h2>
+<p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU <code>tar</code> as shipped with Git for Windows, GNU <code>find</code>, 2026-11-28. The archive is built in a scratch directory by the commands shown: three text files at depths 2, 3 and 4 under <code>src/</code>, packed with <code>tar cf</code>. Every extraction is into a freshly created empty directory, and the file counts come from <code>find -type f</code>. The truncated archive for the control is the first 200 bytes of the valid one. Everything here concerns archives created locally and the question of which members <strong>fail to appear</strong>; no claim is made, and no measurement was taken, about where an archive can cause files to be written — that is a different subject and not one for this site. Not tested: BSD or macOS <code>tar</code>, <code>bsdtar</code>, or any archive not produced here.</p>
+</article>
+<a class="volver" href="/">&larr; all notes</a>
+</div>
+</main>
+<footer><div class="envoltura">
+<p>Exit Zero &mdash; every page states how the claim was measured and links the
+source. Nothing is published that could let anyone attack a system they do not
+own.</p>
+<p><a href="/">Index</a> &middot; <a href="/about.html">About</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="https://github.com/Marche-11/exit-zero/issues/new/choose" rel="noopener">Corrections</a></p>
+</div></footer>
+<script>
+/* Aparicion al hacer scroll. Sin librerias, sin peticiones externas.
+   El contenido ya es visible en el HTML: la clase que lo oculta se
+   agrega desde aqui, asi que si este script no corre no se pierde nada. */
+(function () {
+  var reduce = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+
+  var raiz = document.querySelector('main > article') || document.querySelector('main');
+  if (!raiz) return;
+  var nodos = raiz.querySelectorAll(
+    ':scope > h2, :scope > h3, :scope > p, :scope > pre, :scope > ul,' +
+    ':scope > ol, :scope > table, :scope > blockquote, :scope > .caja,' +
+    ':scope > ul.indice > li');
+  nodos = Array.prototype.slice.call(nodos)
+    .concat(Array.prototype.slice.call(document.querySelectorAll('main > .volver')));
+  var obs = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.04 });
+
+  Array.prototype.forEach.call(nodos, function (n, i) {
+    if (n.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+    n.classList.add('revelar');
+    n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
+    obs.observe(n);
+  });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
+</script>
+</body>
+</html>

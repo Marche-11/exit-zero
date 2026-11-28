@@ -12,6 +12,18 @@
 <description>Python&#x27;s default text mode rewrites every newline on Windows. `write()` reports characters, the file has two more bytes, and the round-trip test passes.</description>
 </item>
 <item>
+<title>tar extracts nothing and exits 0</title>
+<link>https://exit-zero.dev/tar-extracts-nothing-and-exits-0.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/tar-extracts-nothing-and-exits-0.html</guid>
+<description>`tar xf --strip-components=5` on a three-file archive extracts zero files and reports success. Every member was discarded for being too shallow.</description>
+</item>
+<item>
+<title>sha256sum -c exits 0 after checking 1 of 100</title>
+<link>https://exit-zero.dev/sha256sum-c-exits-0-after-checking-1-of-100.html</link>
+<guid isPermaLink="true">https://exit-zero.dev/sha256sum-c-exits-0-after-checking-1-of-100.html</guid>
+<description>A 100-line manifest with 99 unparseable lines verifies successfully. With `--status` there is no output at all, and the exit code is 0.</description>
+</item>
+<item>
 <title>ln -s exits 0 and makes a copy</title>
 <link>https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html</link>
 <guid isPermaLink="true">https://exit-zero.dev/ln-s-exits-0-and-makes-a-copy.html</guid>
