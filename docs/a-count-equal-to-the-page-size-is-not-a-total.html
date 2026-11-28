@@ -29,18 +29,20 @@
 <header><div class="envoltura">
 <a class="marca" href="/">Exit Zero</a><span>it said success</span>
 </div></header>
-<main class="envoltura">
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#why-paginate-does-not-save-you">Why <code>--paginate</code> does not save you</a></li><li><a href="#the-mechanism-and-where-my-first-guess-was-wrong">The mechanism, and where my first guess was wrong</a></li><li><a href="#what-the-server-does-and-does-not-tell-you">What the server does and does not tell you</a></li><li><a href="#the-control-does-the-method-actually-detect-anything">The control: does the method actually detect anything?</a></li><li><a href="#fixes-in-order-of-how-much-you-can-trust-them">Fixes, in order of how much you can trust them</a></li><li><a href="#why-this-one-is-expensive">Why this one is expensive</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
 <article>
 <h1>A count equal to the page size is not a total</h1>
 <p class="resumen">A count that lands exactly on the page size is not a total — it is the request hitting its ceiling. The number comes back with no error, no warning and no truncation marker, and it is the one number in the whole range that cannot be trusted.</p>
 <p class="meta">Measured <time datetime="2026-11-27">2026-11-27</time> &middot; by marche11 &middot; 6 min read</p>
-<h2>The symptom</h2>
+<h2 id="the-symptom">The symptom</h2>
 <p>One request, one count, one confident wrong answer:</p>
 <pre><code>$ gh api repos/cli/cli/tags --jq 'length'
 30</code></pre>
 <p>The repository has <strong>213</strong> tags. The answer is off by a factor of seven, and nothing in the output says so: HTTP 200, well-formed JSON, an integer.</p>
 <p>The 30 is not a count of anything. It is the default page size of that endpoint. The request asked for a page and got a full one, and <code>length</code> measured the page.</p>
-<h2>Why <code>--paginate</code> does not save you</h2>
+<h2 id="why-paginate-does-not-save-you">Why <code>--paginate</code> does not save you</h2>
 <p>This is the part worth paying attention to, because the fix that everyone reaches for first reports the same kind of wrong number:</p>
 <pre><code>$ gh api --paginate repos/cli/cli/tags --jq 'length'
 100
@@ -55,7 +57,7 @@ write /dev/stdout: The pipe is being closed.</code></pre>
 <p>The <code>--slurp</code> flag, which would join the pages into one array, is refused in exactly the combination you want it in:</p>
 <pre><code>$ gh api --paginate --slurp repos/cli/cli/tags --jq 'length'
 the `--slurp` option is not supported with `--jq` or `--template`</code></pre>
-<h2>The mechanism, and where my first guess was wrong</h2>
+<h2 id="the-mechanism-and-where-my-first-guess-was-wrong">The mechanism, and where my first guess was wrong</h2>
 <p>The hypothesis I started with was that an exact multiple of the page size breaks the pagination loop itself: the last page comes back full, the loop thinks there is more, and something downstream miscounts.</p>
 <p><strong>That turned out to be wrong, and the measurement is more interesting than the guess.</strong> <code>cli/cli</code> has 213 tags, so <code>per_page=71</code> divides it into exactly three full pages. Here is the boundary:</p>
 <pre><code>$ for p in 1 2 3 4; do printf "page %s: len=" $p; \
@@ -72,14 +74,14 @@ Link: &lt;...?per_page=71&amp;page=2&gt;; rel="prev", &lt;...?per_page=71&amp;pa
 per_page=100  rel=next -&gt; total=213 in 3 requests   short-page -&gt; total=213 in 3 requests</code></pre>
 <p>Both loops get 213. The loop that stops at the first short page is correct too — the exact multiple costs it <strong>one extra request</strong>, to fetch the empty page 4 and learn there was nothing there. One wasted round trip, not a wrong answer.</p>
 <p>So the exact multiple is not the bug. The bug is the single-request count, and landing on an exact multiple of the page size is its <strong>symptom</strong>: it is what the mistake looks like from outside. 30 tags, 100 programs, 50 results — those are the shapes to distrust.</p>
-<h2>What the server does and does not tell you</h2>
+<h2 id="what-the-server-does-and-does-not-tell-you">What the server does and does not tell you</h2>
 <table><thead><tr><th>situation</th><th><code>Link</code> header</th><th>can you tell from one request?</th></tr></thead><tbody><tr><td>213 items, <code>per_page=30</code>, page 1</td><td><code>rel="next"</code>, <code>rel="last"</code> page 8</td><td>yes, <code>rel="last"</code> gives it away</td></tr><tr><td>213 items, <code>per_page=71</code>, page 3</td><td><code>prev</code> and <code>first</code> only</td><td>yes, there is no <code>next</code></td></tr><tr><td>3 items, one page</td><td><strong>no <code>Link</code> header at all</strong></td><td>no — absence of the header</td></tr></tbody></table>
 <p>The information was there the whole time, in a response header that <code>--jq</code> never sees. <code>rel="last"</code> on page 1 is the cheapest honest total available: page 8 of 30 bounds it at 211–240 before you fetch anything else.</p>
 <p>Note the last row. A collection that fits in one page gets <strong>no</strong> <code>Link</code> header:</p>
 <pre><code>$ gh api -i repos/octocat/Spoon-Knife/branches | grep -ic '^link:'
 0</code></pre>
 <p>Which means "no <code>Link</code> header" and "there might be more" are distinguished by *the count being short*, and if the count is not short you have no local evidence either way.</p>
-<h2>The control: does the method actually detect anything?</h2>
+<h2 id="the-control-does-the-method-actually-detect-anything">The control: does the method actually detect anything?</h2>
 <p>A method that always reports "your count is too low" is not a measurement. So the same script was run against a collection small enough that the naive count is genuinely right. Stdlib Python, unauthenticated, one naive request versus a <code>rel="next"</code> loop:</p>
 <pre><code>repos/cli/cli/tags                       naive=30   real=213  pages=8 WRONG
 repos/cli/cli/tags?per_page=71           naive=71   real=213  pages=3 WRONG
@@ -88,7 +90,7 @@ repos/octocat/Spoon-Knife/branches       naive=3    real=3    pages=1 OK</code><
 <p>And 213 is not just the API agreeing with itself. A completely different protocol, over the git wire rather than REST, gives the same number:</p>
 <pre><code>$ git ls-remote --tags https://github.com/cli/cli | grep -vc '\^{}'
 213</code></pre>
-<h2>Fixes, in order of how much you can trust them</h2>
+<h2 id="fixes-in-order-of-how-much-you-can-trust-them">Fixes, in order of how much you can trust them</h2>
 <h3>Count the items, not the pages</h3>
 <p>With <code>--paginate</code>, make <code>jq</code> emit one line per *item* and count lines. The page boundaries stop existing.</p>
 <pre><code>$ gh api --paginate repos/cli/cli/tags --jq '.[].name' | wc -l
@@ -101,7 +103,7 @@ Link: &lt;...?per_page=30&amp;page=2&gt;; rel="next", &lt;...?per_page=30&amp;pa
 <p>Eight pages of 30. Anything that reports <code>30</code> while that header says <code>page=8</code> is reporting a page as a total.</p>
 <h3>Treat a count equal to the page size as missing data</h3>
 <p>The cheapest rule, and it needs no network access: if <code>count == per_page</code>, you do not have a total, you have a lower bound. Say <code>at least 30</code> or re-query. An unlucky collection of exactly 30 tags is indistinguishable from 213 in that one response, so the honest report is the bound, not the number.</p>
-<h2>Why this one is expensive</h2>
+<h2 id="why-this-one-is-expensive">Why this one is expensive</h2>
 <ol><li><strong>It fails at the one value that looks most like success.</strong> 100 is a</li></ol>
 <p>plausible count. Nobody files a bug about 100.</p>
 <ol><li><strong>The first fix produces the same class of error.</strong> <code>--paginate</code> is the</li></ol>
@@ -109,10 +111,11 @@ Link: &lt;...?per_page=30&amp;page=2&gt;; rel="next", &lt;...?per_page=30&amp;pa
 <ol><li><strong>The server told you, in a channel the tooling discards.</strong> <code>rel="last"</code> was</li></ol>
 <p>in the headers of the very first request; <code>--jq</code> reads bodies.</p>
 <p>The general form: <strong>when a tool reports a number equal to its own limit, it has reported the limit, not the quantity.</strong> A page size, a result cap, a <code>LIMIT</code> clause, a terminal's scrollback — the number that comes back pinned to the ceiling is the one to go and check.</p>
-<h2>Measured on</h2>
+<h2 id="measured-on">Measured on</h2>
 <p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GitHub CLI 2.92.0, Python 3.14 with nothing installed beyond the standard library, against <code>api.github.com</code> on 2026-11-27. Counts for <code>cli/cli</code> tags and <code>octocat/Spoon-Knife</code> branches are live values and will drift; the exact-multiple demonstration uses <code>per_page=71</code> because 213 happened to be divisible by 3 on that day, so reproducing it later means recomputing the divisor from the current total. <code>Link</code> header lines above are abbreviated at the URL only — the <code>rel</code> values are verbatim.</p>
 </article>
 <a class="volver" href="/">&larr; all notes</a>
+</div>
 </main>
 <footer><div class="envoltura">
 <p>Exit Zero &mdash; every page states how the claim was measured and links the
@@ -149,6 +152,33 @@ own.</p>
     n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
     obs.observe(n);
   });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
 })();
 </script>
 </body>

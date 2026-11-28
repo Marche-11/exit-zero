@@ -140,6 +140,34 @@ def a_html(md: str) -> str:
     return "\n".join(fuera)
 
 
+def _id(texto: str) -> str:
+    s = re.sub(r"<[^>]+>", "", texto).lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+    return s[:60] or "s"
+
+
+def con_indice(cuerpo: str) -> "tuple[str, str]":
+    """Pone un id en cada <h2> y devuelve el cuerpo mas el indice lateral."""
+    enc = []
+    vistos: dict = {}
+
+    def marca(m):
+        txt = m.group(1)
+        base = _id(txt)
+        vistos[base] = vistos.get(base, 0) + 1
+        ident = base if vistos[base] == 1 else "%s-%d" % (base, vistos[base])
+        enc.append((ident, txt))
+        return '<h2 id="%s">%s</h2>' % (ident, txt)
+
+    cuerpo = re.sub(r"<h2>(.*?)</h2>", marca, cuerpo, flags=re.S)
+    if len(enc) < 3:
+        return cuerpo, ""
+    filas = "".join('<li><a href="#%s">%s</a></li>' % (i, t) for i, t in enc)
+    return cuerpo, ('<aside class="lateral"><nav aria-label="On this page">'
+                    '<p class="lateral-t">On this page</p>'
+                    '<ul>%s</ul></nav></aside>' % filas)
+
+
 def leer(ruta: str) -> "tuple[dict, str]":
     """Separa la cabecera 'clave: valor' del cuerpo."""
     txt = io.open(ruta, encoding="utf-8").read()
@@ -156,7 +184,8 @@ def leer(ruta: str) -> "tuple[dict, str]":
 
 def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
            cuerpo: str, fecha: str = "", actualizado: str = "",
-           es_articulo: bool = True, resumen: str = "") -> str:
+           es_articulo: bool = True, resumen: str = "",
+           lateral: str = "") -> str:
     """`descripcion` va en la meta y debe medir <=160; `resumen` es el parrafo
     de entrada en pantalla y puede ser mas largo. Si falta, se usa la meta."""
     base = cfg["url"].rstrip("/")
@@ -255,7 +284,9 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 <header><div class="envoltura">
 <a class="marca" href="/">%(nombre)s</a><span>%(lema)s</span>
 </div></header>
-<main class="envoltura">
+<main class="envoltura%(ancho)s">
+%(lateral)s
+<div class="columna">
 %(abre_art)s
 <h1>%(h1)s</h1>
 <p class="resumen">%(resumen)s</p>
@@ -263,6 +294,7 @@ def pagina(cfg: dict, *, titulo: str, descripcion: str, ruta: str,
 %(cuerpo)s
 %(cierra_art)s
 %(volver)s
+</div>
 </main>
 <footer><div class="envoltura">
 <p>%(nombre)s &mdash; every page states how the claim was measured and links the
@@ -300,6 +332,33 @@ own.</p>
     obs.observe(n);
   });
 })();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15%% 0px -72%% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
+})();
 </script>
 </body>
 </html>
@@ -322,6 +381,8 @@ own.</p>
                   % html.escape(cfg["verificacion_google"], quote=True)
                   if cfg.get("verificacion_google") else ""),
         "og_tipo": "article" if es_articulo else "website",
+        "lateral": lateral,
+        "ancho": " con-lateral" if lateral else "",
         "abre_art": '<article>' if es_articulo else "",
         "cierra_art": "</article>" if es_articulo else "",
         "clase": "" if es_articulo or ruta != "index.html" else ' class="portada"',
@@ -344,11 +405,12 @@ def main() -> None:
         meta, cuerpo = leer(os.path.join(CONTENIDO, f))
         ruta = meta.get("slug", f[:-3]) + ".html"
         es_art = meta.get("tipo", "articulo") == "articulo"
+        cuerpo_html, lateral = con_indice(a_html(cuerpo))
         io.open(os.path.join(SALIDA, ruta), "w", encoding="utf-8").write(
             pagina(cfg, titulo=meta["titulo"], descripcion=meta["descripcion"],
-                   ruta=ruta, cuerpo=a_html(cuerpo), fecha=meta.get("fecha", ""),
+                   ruta=ruta, cuerpo=cuerpo_html, fecha=meta.get("fecha", ""),
                    actualizado=meta.get("actualizado", ""), es_articulo=es_art,
-                   resumen=meta.get("resumen", "")))
+                   resumen=meta.get("resumen", ""), lateral=lateral))
         if es_art:
             arts.append((meta.get("fecha", ""), ruta,
                          meta["titulo"], meta["descripcion"]))

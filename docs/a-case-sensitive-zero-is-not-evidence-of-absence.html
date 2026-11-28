@@ -29,12 +29,14 @@
 <header><div class="envoltura">
 <a class="marca" href="/">Exit Zero</a><span>it said success</span>
 </div></header>
-<main class="envoltura">
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#the-control-first">The control, first</a></li><li><a href="#on-a-real-binary-nonzero-is-not-complete-either">On a real binary, nonzero is not complete either</a></li><li><a href="#the-diagnostic-destroys-the-evidence">The diagnostic destroys the evidence</a></li><li><a href="#i-is-not-the-end-of-it"><code>-i</code> is not the end of it</a></li><li><a href="#what-each-zero-actually-means">What each zero actually means</a></li><li><a href="#what-to-run-instead">What to run instead</a></li><li><a href="#why-this-one-is-worth-a-page">Why this one is worth a page</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
 <article>
 <h1>A case-sensitive zero is not evidence of absence</h1>
 <p class="resumen">A search that returns zero has told you about the search, not about the file. Worse, the step you take next to confirm it — running grep without <code>-c</code> to see what matched — is the step that hides the evidence on exactly the files where this matters.</p>
 <p class="meta">Measured <time datetime="2026-11-27">2026-11-27</time> &middot; by marche11 &middot; 7 min read</p>
-<h2>The symptom</h2>
+<h2 id="the-symptom">The symptom</h2>
 <pre><code>$ grep -c 'ADMIN_TOKEN' inventario.bin
 0
 $ echo $?
@@ -44,14 +46,14 @@ $ echo $?
 1</code></pre>
 <p>It was there. It was there as <code>admin_token</code>, because the thing that generated the file lowercased its values, and the thing searching it did not.</p>
 <p><code>inventario.bin</code> here is <strong>a fixture</strong>, 80 bytes, built by a stdlib Python script so the exact byte layout is known. A measurement on a real binary follows further down; the fixture exists so that "the string is present" is a fact about the file and not a guess.</p>
-<h2>The control, first</h2>
+<h2 id="the-control-first">The control, first</h2>
 <p>A negative result is worth nothing unless the search could have found something. The fixture also contains <code>user=ADMIN</code>, uppercase, exactly as typed:</p>
 <pre><code>$ grep -c 'ADMIN' inventario.bin
 1
 $ echo $?
 0</code></pre>
 <p>So grep can read this file, the pattern syntax is right, the path is right, and a case-sensitive match does succeed here. The <code>0</code> above is therefore a real measurement of a real miss, not a broken command.</p>
-<h2>On a real binary, nonzero is not complete either</h2>
+<h2 id="on-a-real-binary-nonzero-is-not-complete-either">On a real binary, nonzero is not complete either</h2>
 <p>The fixture proves the mechanism. A real file shows the shape of the damage. <code>/usr/bin/grep.exe</code> — grep searching itself — contains its own message strings, in two different cases:</p>
 <pre><code>$ grep -aio 'binary file' /usr/bin/grep.exe | wc -l
 2
@@ -64,7 +66,7 @@ $ grep -ao  'Binary file' /usr/bin/grep.exe | wc -l
 Binary file %s matches
 binary files are TYPE</code></pre>
 <div class="caja"><p>Zero is not absence. A <strong>nonzero</strong> count is not completeness either. A case-sensitive search over mixed-case data returns some arbitrary subset and reports success, which is strictly worse than returning nothing.</p></div>
-<h2>The diagnostic destroys the evidence</h2>
+<h2 id="the-diagnostic-destroys-the-evidence">The diagnostic destroys the evidence</h2>
 <p>Here is the part that makes this cost hours rather than minutes. Having got a suspicious result, the obvious next move is to drop <code>-c</code> and look at what matched:</p>
 <pre><code>$ grep -i 'admin_token' inventario.bin
 Binary file inventario.bin matches</code></pre>
@@ -73,7 +75,7 @@ Binary file inventario.bin matches</code></pre>
 <pre><code>$ grep -ai 'admin_token' inventario.bin
 role=admin_token</code></pre>
 <p>The house rule applies cleanly: <strong>the step you take to check the result is the step that removes the result.</strong></p>
-<h2><code>-i</code> is not the end of it</h2>
+<h2 id="i-is-not-the-end-of-it"><code>-i</code> is not the end of it</h2>
 <p>Having been burned once, the reflex is to add <code>-i</code> to everything. Measured, that is necessary and not sufficient. Two ways <code>-i</code> still returns zero on a string that is definitely in the file.</p>
 <h3>Case folding depends on the locale</h3>
 <p>The fixture contains <code>city=münchen</code>, lowercase, UTF-8. Searching for the uppercase form:</p>
@@ -112,10 +114,10 @@ grep: -P supports only unibyte and UTF-8 locales</code></pre>
 <pre><code>utf-8      contains secretkey: False
 utf-16-le  contains secretkey: False</code></pre>
 <p>Both False, while the byte search above returns 57. Alignment is a third thing that can produce a zero.</p>
-<h2>What each zero actually means</h2>
+<h2 id="what-each-zero-actually-means">What each zero actually means</h2>
 <table><thead><tr><th>you ran</th><th>you got</th><th>what it rules out</th></tr></thead><tbody><tr><td><code>grep -c 'ADMIN_TOKEN' f</code></td><td><code>0</code>, exit 1</td><td>that exact casing, nothing more</td></tr><tr><td><code>grep -ci 'ADMIN_TOKEN' f</code></td><td><code>1</code></td><td>—</td></tr><tr><td><code>LC_ALL=C grep -ci 'MÜNCHEN' f</code></td><td><code>0</code></td><td>that casing, plus ASCII folds of it</td></tr><tr><td><code>grep -aic 'secretkey' f</code></td><td><code>0</code></td><td>that byte sequence in single-byte form</td></tr><tr><td><code>grep -ai 'admin_token' f</code></td><td><code>role=admin_token</code></td><td>present, and now visible</td></tr><tr><td><code>grep -i 'admin_token' f</code></td><td><code>Binary file f matches</code></td><td>present, details suppressed</td></tr></tbody></table>
 <p>Every one of those zeros is a true statement about a narrow question. None of them is the statement "this string is not in this file".</p>
-<h2>What to run instead</h2>
+<h2 id="what-to-run-instead">What to run instead</h2>
 <h3><code>grep -ai</code>, always, on anything you did not write</h3>
 <pre><code>grep -ai 'pattern' file</code></pre>
 <p><code>-i</code> for the casing, <code>-a</code> so you can see what actually matched and judge it yourself. The cost of <code>-i</code> is false positives, which you can look at; the cost of omitting it is false negatives, which you cannot.</p>
@@ -129,7 +131,7 @@ binary files are TYPE</code></pre>
 <p><code>LC_ALL=C</code> is the fast, deterministic, ASCII-only choice and that is a trade-off, not a default. If the data can contain non-ASCII, <code>LC_ALL=C.UTF-8</code> folds it; measured above as <code>1</code> where <code>C</code> gave <code>0</code>.</p>
 <h3>Treat exit 1 as "not found in this encoding"</h3>
 <p>Before concluding absence from a zero, confirm the search could succeed on that file at all, with a string you know is present. That one extra command is the whole difference between a measurement and an assumption — and it is the same discipline as any other negative result on this site.</p>
-<h2>Why this one is worth a page</h2>
+<h2 id="why-this-one-is-worth-a-page">Why this one is worth a page</h2>
 <ol><li><strong>Exit 1 is unambiguous and means something narrower than it reads.</strong> The</li></ol>
 <p>tool is not wrong; "no line matched this pattern" is exactly true.</p>
 <ol><li><strong>Nonzero is not safe either.</strong> Over mixed-case data a case-sensitive search</li></ol>
@@ -139,10 +141,11 @@ binary files are TYPE</code></pre>
 <ol><li><strong>The reflex fix has two holes of its own</strong> — the C locale does not fold</li></ol>
 <p>non-ASCII, and no amount of case folding finds a different encoding.</p>
 <p>The general form: <strong>a search result describes the search. To say anything about the data, the search has to be shown capable of finding what is there.</strong></p>
-<h2>Measured on</h2>
+<h2 id="measured-on">Measured on</h2>
 <p>Windows 11, Git Bash <code>MSYSTEM=MINGW64</code>, GNU grep 3.0 from Git for Windows (<code>/usr/bin/grep.exe</code>, 213710 bytes, dated 12 Feb 2026), default <code>LC_CTYPE=C.UTF-8</code>, Python 3.14 standard library only, 2026-11-27. <code>inventario.bin</code> is an 80-byte fixture written specifically for this page and is identified as such throughout; the <code>grep.exe</code> measurements are on a real binary nobody built for this. Locale availability varies by installation — <code>locale -a</code> on this machine lists <code>C</code>, <code>C.utf8</code>, <code>en_US.utf8</code> and <code>de_DE.utf8</code> among others, and a machine without them will behave differently. No claim is made about <code>strings</code> or <code>iconv</code>: neither is installed here, so neither was tested.</p>
 </article>
 <a class="volver" href="/">&larr; all notes</a>
+</div>
 </main>
 <footer><div class="envoltura">
 <p>Exit Zero &mdash; every page states how the claim was measured and links the
@@ -179,6 +182,33 @@ own.</p>
     n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
     obs.observe(n);
   });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
 })();
 </script>
 </body>

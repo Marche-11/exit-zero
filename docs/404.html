@@ -31,12 +31,15 @@
 </div></header>
 <main class="envoltura">
 
+<div class="columna">
+
 <h1>Not found</h1>
 <p class="resumen">That page does not exist. Everything published is listed on the index.</p>
 
 <p>Nothing lives at that address. <a href="/">The index</a> lists every note on the site.</p>
 
 <a class="volver" href="/">&larr; all notes</a>
+</div>
 </main>
 <footer><div class="envoltura">
 <p>Exit Zero &mdash; every page states how the claim was measured and links the
@@ -73,6 +76,33 @@ own.</p>
     n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
     obs.observe(n);
   });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
 })();
 </script>
 </body>

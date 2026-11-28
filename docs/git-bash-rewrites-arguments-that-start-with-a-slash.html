@@ -29,25 +29,27 @@
 <header><div class="envoltura">
 <a class="marca" href="/">Exit Zero</a><span>it said success</span>
 </div></header>
-<main class="envoltura">
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#why-echo-will-not-show-you-this">Why <code>echo</code> will not show you this</a></li><li><a href="#the-mechanism">The mechanism</a></li><li><a href="#what-it-affects">What it affects</a></li><li><a href="#three-fixes-all-verified">Three fixes, all verified</a></li><li><a href="#why-this-one-is-worth-knowing">Why this one is worth knowing</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
 <article>
 <h1>Git Bash rewrites any argument that starts with a slash</h1>
 <p class="resumen">An API path, a container path, a Kubernetes resource — anything beginning with a slash gets silently converted into a Windows filesystem path before the program is even started. Testing it with <code>echo</code> shows nothing wrong, because <code>echo</code> is one of the programs it does not affect.</p>
 <p class="meta">Measured <time datetime="2026-11-28">2026-11-28</time> &middot; by marche11 &middot; 4 min read</p>
-<h2>The symptom</h2>
+<h2 id="the-symptom">The symptom</h2>
 <pre><code>$ gh api /user
 invalid API endpoint: "C:/Program Files/Git/user". Your shell might be
 rewriting URL paths as filesystem paths. To avoid this, omit the leading
 slash from the endpoint argument</code></pre>
 <p>The argument typed was <code>/user</code>. The program received <code>C:/Program Files/Git/user</code>. Nothing in between reported an error, and the shell printed no warning.</p>
 <p>The GitHub CLI is unusually helpful here: it recognises its own mangled input and tells you what happened. Most programs do not. They receive a Windows path where a URL path, a container path or a resource name was meant, and fail with something that looks like your mistake.</p>
-<h2>Why <code>echo</code> will not show you this</h2>
+<h2 id="why-echo-will-not-show-you-this">Why <code>echo</code> will not show you this</h2>
 <p>The instinct is to check what the shell is passing:</p>
 <pre><code>$ /usr/bin/echo /user/repos
 /user/repos</code></pre>
 <p>Unchanged. No conversion, nothing suspicious — so the problem must be elsewhere. It is not.</p>
 <div class="caja"><p><strong>The diagnostic you reach for is one of the few commands the behaviour does not apply to.</strong> Confirming the argument with <code>echo</code> confirms nothing about what <code>gh</code> will receive.</p></div>
-<h2>The mechanism</h2>
+<h2 id="the-mechanism">The mechanism</h2>
 <p>Git Bash runs on MSYS2, which bridges a POSIX world and a Windows one. When it starts a program, it rewrites arguments that look like POSIX paths into Windows paths, so that <code>cat /etc/hosts</code> can work at all.</p>
 <p>The rewrite is applied <strong>only when the program being started is not linked against the MSYS runtime.</strong> An MSYS-linked program understands POSIX paths on its own, so its arguments are left alone. A native Windows program does not, so MSYS translates for it.</p>
 <p>That single rule explains the whole contradiction. Compare the two binaries:</p>
@@ -63,7 +65,7 @@ $ ldd "/c/Program Files/GitHub CLI/gh.exe" | grep -c msys
 0</code></pre>
 <p><code>echo</code> links <code>msys-2.0.dll</code>, so it keeps <code>/user/repos</code>. <code>gh.exe</code> links nothing from MSYS, so it gets <code>C:/Program Files/Git/user</code>.</p>
 <p>And <code>C:/Program Files/Git</code> is not arbitrary: it is the Git for Windows install root, which MSYS treats as the POSIX filesystem root. <code>/user</code> is being resolved against it exactly as <code>/etc</code> or <code>/usr</code> would be.</p>
-<h2>What it affects</h2>
+<h2 id="what-it-affects">What it affects</h2>
 <p>Any native Windows executable invoked from Git Bash with an argument beginning with a single slash. Three measured on the same machine:</p>
 <table><thead><tr><th>you type</th><th>what happens</th></tr></thead><tbody><tr><td><code>gh api /user</code></td><td>error naming <code>C:/Program Files/Git/user</code></td></tr><tr><td><code>cmd //c echo /user</code></td><td>prints <code>"C:/Program Files/Git/user"</code></td></tr><tr><td><code>openssl ... -subj /CN=test</code></td><td><strong>silent failure, no certificate, no error</strong></td></tr></tbody></table>
 <p>The <code>openssl</code> case is the one to be afraid of. It is a native binary — <code>ldd</code> reports zero MSYS libraries — and with a converted subject it simply produces nothing and says nothing:</p>
@@ -81,7 +83,7 @@ subject=CN=test</code></pre>
 <p>A full URL is safe, because <code>https://host/user</code> does not begin with a slash — only the bare path form is affected:</p>
 <pre><code>$ curl -o /dev/null -w "%{url_effective}" https://httpbin.org/anything/user
 https://httpbin.org/anything/user</code></pre>
-<h2>Three fixes, all verified</h2>
+<h2 id="three-fixes-all-verified">Three fixes, all verified</h2>
 <h3>Omit the leading slash</h3>
 <p>The simplest, and what the CLI itself suggests. Only works for tools that accept a relative form.</p>
 <pre><code>$ gh api user --jq .login
@@ -96,7 +98,7 @@ marche11</code></pre>
 <pre><code>$ gh api //user --jq .login
 marche11</code></pre>
 <p>All three return the same correct answer. The surrounding environment for these runs was <code>MSYSTEM=MINGW64</code> with <code>MSYS_NO_PATHCONV</code> unset.</p>
-<h2>Why this one is worth knowing</h2>
+<h2 id="why-this-one-is-worth-knowing">Why this one is worth knowing</h2>
 <p>The failure has three properties that together make it expensive:</p>
 <ol><li><strong>It happens before your program runs.</strong> No amount of reading your own code</li></ol>
 <p>will find it, because your code is correct.</p>
@@ -105,10 +107,11 @@ marche11</code></pre>
 <ol><li><strong>It usually does not say so.</strong> <code>gh</code> is the exception. Most tools report a</li></ol>
 <p>confusing downstream error — a 404, a missing file, an invalid resource — and you go looking at the wrong layer.</p>
 <p>The general form: <strong>when a program receives something you did not type, check whether anything between you and it is allowed to rewrite arguments.</strong> On Git Bash, something is.</p>
-<h2>Measured on</h2>
+<h2 id="measured-on">Measured on</h2>
 <p>Windows 11, <code>MSYSTEM=MINGW64</code> (Git for Windows), <code>MSYS_NO_PATHCONV</code> unset, GitHub CLI at <code>C:\Program Files\GitHub CLI\gh.exe</code>, OpenSSL from the Git for Windows distribution. Every command block above is real output from that machine. Claims about tools that were not installed are marked as unmeasured.</p>
 </article>
 <a class="volver" href="/">&larr; all notes</a>
+</div>
 </main>
 <footer><div class="envoltura">
 <p>Exit Zero &mdash; every page states how the claim was measured and links the
@@ -145,6 +148,33 @@ own.</p>
     n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
     obs.observe(n);
   });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
 })();
 </script>
 </body>

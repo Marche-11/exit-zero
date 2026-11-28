@@ -29,12 +29,14 @@
 <header><div class="envoltura">
 <a class="marca" href="/">Exit Zero</a><span>it said success</span>
 </div></header>
-<main class="envoltura">
+<main class="envoltura con-lateral">
+<aside class="lateral"><nav aria-label="On this page"><p class="lateral-t">On this page</p><ul><li><a href="#the-symptom">The symptom</a></li><li><a href="#why-you-will-not-catch-this-at-your-prompt">Why you will not catch this at your prompt</a></li><li><a href="#the-mechanism">The mechanism</a></li><li><a href="#how-to-see-it-immediately">How to see it immediately</a></li><li><a href="#three-fixes-each-with-a-positive-control">Three fixes, each with a positive control</a></li><li><a href="#what-this-is-really-about">What this is really about</a></li><li><a href="#measured-on">Measured on</a></li></ul></nav></aside>
+<div class="columna">
 <article>
 <h1>pgrep -f matches the shell that called it</h1>
 <p class="resumen">A liveness check written as <code>if pgrep -f PATTERN; then</code> reports a dead process as running, because pgrep matches the shell whose own command line contains the pattern. The bare command at your prompt behaves correctly, which is why nobody catches it.</p>
 <p class="meta">Measured <time datetime="2026-11-27">2026-11-27</time> &middot; by marche11 &middot; 4 min read</p>
-<h2>The symptom</h2>
+<h2 id="the-symptom">The symptom</h2>
 <p>A long-running job had died. The liveness check kept reporting it as running, for 65 minutes, with no error and no warning.</p>
 <p>The check was the obvious one:</p>
 <pre><code>if pgrep -f "FuzzMergeSpecs" &gt; /dev/null; then
@@ -43,7 +45,7 @@ else
   echo "finished"
 fi</code></pre>
 <p>It always took the first branch. Not because the job was alive, but because <strong><code>pgrep</code> was matching the shell that was running the check.</strong></p>
-<h2>Why you will not catch this at your prompt</h2>
+<h2 id="why-you-will-not-catch-this-at-your-prompt">Why you will not catch this at your prompt</h2>
 <p>This is the part that makes the bug survive review. Run <code>pgrep</code> by itself and it behaves perfectly:</p>
 <pre><code>$ bash -c 'pgrep -af PATRON_INEXISTENTE_XYZ123'
 $ echo $?
@@ -55,7 +57,7 @@ $ echo $?
 -&gt; reports RUNNING</code></pre>
 <p>It matched. And look at *what* it matched: PID 2112, which is the shell executing the check. There is no process named <code>PATRON_INEXISTENTE_XYZ123</code> on the machine, and the check still said RUNNING.</p>
 <div class="caja"><p><strong>The test that would catch this gives the opposite answer from the code that contains it.</strong> Verifying the command at an interactive prompt is not verifying the check.</p></div>
-<h2>The mechanism</h2>
+<h2 id="the-mechanism">The mechanism</h2>
 <p><code>pgrep</code> excludes its own PID from results. That part works and is documented.</p>
 <p>What it does not exclude is <strong>any other process whose command line contains the pattern</strong> — including its own parent shell, which is holding the pattern because the pattern is part of the command it was asked to run. <code>-f</code> matches against the full command line, so the watcher becomes a match for itself.</p>
 <p>Whether that parent survives long enough to be matched depends on something most people never think about: whether the shell can replace itself with <code>pgrep</code> via <code>exec</code>.</p>
@@ -68,11 +70,11 @@ $ sh -c 'true; pgrep -af PATRON_INEXISTENTE_XYZ123'
 1907 sh -c true; pgrep -af PATRON_INEXISTENTE_XYZ123</code></pre>
 <p>When <code>pgrep</code> is the single, last, simple command, bash <code>exec</code>s into it and the shell process is gone before <code>pgrep</code> scans. Put it in a condition, a pipeline, or run it under <code>dash</code>/<code>sh</code>, and the shell stays alive with the pattern sitting in its <code>/proc/PID/cmdline</code> — so <code>pgrep</code> finds it.</p>
 <p><strong>The form that is safe is the form nobody writes. The form that breaks is the form everybody writes.</strong></p>
-<h2>How to see it immediately</h2>
+<h2 id="how-to-see-it-immediately">How to see it immediately</h2>
 <p>Add <code>-a</code>. Without it <code>pgrep</code> prints only PIDs and you learn nothing; with it you see the matched command line and the problem is obvious at a glance:</p>
 <pre><code>pgrep -af "YOUR_PATTERN"</code></pre>
 <p>If the line it prints is your own script, your own <code>if</code>, or your own <code>ssh</code> command, that is the bug.</p>
-<h2>Three fixes, each with a positive control</h2>
+<h2 id="three-fixes-each-with-a-positive-control">Three fixes, each with a positive control</h2>
 <p>A fix that reports "dead" is worthless unless it also reports "alive" when the process really is alive. Each of these was checked in both directions against a real <code>sleep 400</code>.</p>
 <h3>Use a PID file and <code>kill -0</code>. No patterns at all.</h3>
 <p>The only option with no string matching anywhere, so there is nothing for the watcher to match against.</p>
@@ -96,14 +98,15 @@ real "sleep 400" running       -&gt; 2118 sleep 400   (correct)</code></pre>
 <pre><code>A=sleep; B=" 400"
 if pgrep -af "$A$B"; then echo alive; else echo dead; fi</code></pre>
 <p>Measured: <code>dead</code> for the nonexistent pattern, <code>2118 sleep 400</code> for the real process. Correct in both directions.</p>
-<h2>What this is really about</h2>
+<h2 id="what-this-is-really-about">What this is really about</h2>
 <p>The bug is not in <code>pgrep</code>. <code>pgrep</code> answered the question it was asked: *is there a process whose command line contains this text?* There was — the one doing the asking.</p>
 <p>The lesson generalises past this one tool. <strong>To find out whether a process is alive, inspect its artefact, not a pattern that can match the thing doing the inspecting.</strong> A log file's modification time, the size of its output, a PID written down when it started: all of these are properties of the job. A command-line pattern is a property of whoever is looking.</p>
 <p>Crossing three independent signals is what finally caught it here: the log's <code>mtime</code>, the real binary by PID, and whether the output file grew at all over 30 seconds. Any one of them alone would have been believed.</p>
-<h2>Measured on</h2>
+<h2 id="measured-on">Measured on</h2>
 <p>Linux 6.8.0-1070-azure, <code>pgrep</code> from procps-ng 4.0.4, GNU bash and dash. Every command block above is real output from that machine, including the PIDs.</p>
 </article>
 <a class="volver" href="/">&larr; all notes</a>
+</div>
 </main>
 <footer><div class="envoltura">
 <p>Exit Zero &mdash; every page states how the claim was measured and links the
@@ -140,6 +143,33 @@ own.</p>
     n.style.transitionDelay = (Math.min(i % 4, 3) * 45) + 'ms';
     obs.observe(n);
   });
+})();
+
+/* Resalta en el indice lateral la seccion que se esta leyendo. */
+(function () {
+  var enlaces = document.querySelectorAll('.lateral a');
+  if (!enlaces.length || !('IntersectionObserver' in window)) return;
+
+  var porId = {};
+  Array.prototype.forEach.call(enlaces, function (a) {
+    porId[a.getAttribute('href').slice(1)] = a;
+  });
+  var titulos = document.querySelectorAll('article h2[id]');
+  var activo = null;
+
+  function marcar(a) {
+    if (activo === a) return;
+    if (activo) activo.classList.remove('activo');
+    if (a) a.classList.add('activo');
+    activo = a;
+  }
+
+  var obs2 = new IntersectionObserver(function (entradas) {
+    entradas.forEach(function (e) {
+      if (e.isIntersecting) marcar(porId[e.target.id]);
+    });
+  }, { rootMargin: '-15% 0px -72% 0px', threshold: 0 });
+  Array.prototype.forEach.call(titulos, function (h) { obs2.observe(h); });
 })();
 </script>
 </body>

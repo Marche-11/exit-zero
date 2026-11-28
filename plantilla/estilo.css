@@ -52,18 +52,60 @@ body {
 
 ::selection { background: var(--acento-sue); color: var(--texto); }
 
-.envoltura { max-width: 54rem; margin: 0 auto; padding: 0 24px; }
+/* El ancho se aprovecha con ESTRUCTURA, no estirando el texto: en pantalla
+   grande el articulo usa un indice lateral fijo a la izquierda, y el codigo
+   y las tablas se salen del ancho de la prosa. */
+.envoltura { max-width: 88rem; margin: 0 auto; padding: 0 28px; }
+.columna { min-width: 0; max-width: 56rem; }
 
-/* la portada usa mas pantalla: las tarjetas van en rejilla */
-body.portada .envoltura { max-width: 76rem; }
-body.portada header .envoltura { max-width: 76rem; }
-
-/* el codigo y las tablas se salen del ancho del texto: el texto se lee
-   comodo y la pantalla igual se aprovecha */
-@media (min-width: 1100px) {
+/* articulo con indice: dos columnas reales */
+@media (min-width: 1080px) {
+  main.con-lateral {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 3.5rem;
+    align-items: start;
+  }
+  main.con-lateral .columna { max-width: 58rem; }
   article > pre,
-  article > table { width: calc(100% + 9rem); margin-left: -4.5rem; }
+  article > table { width: calc(100% + 7rem); margin-left: -3.5rem; }
 }
+
+/* articulo sin indice: la columna se centra sola */
+main:not(.con-lateral) .columna { margin: 0 auto; }
+
+.lateral {
+  position: sticky;
+  top: 5.2rem;
+  display: none;
+  font-size: .855rem;
+  line-height: 1.5;
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+}
+@media (min-width: 1080px) { .lateral { display: block; } }
+
+.lateral-t {
+  margin: 0 0 .75rem;
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  font-weight: 650;
+  color: var(--tenue);
+}
+.lateral ul { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--linea); }
+.lateral li { margin: 0; }
+.lateral a {
+  display: block;
+  padding: .36rem 0 .36rem .95rem;
+  margin-left: -2px;
+  border-left: 2px solid transparent;
+  color: var(--suave);
+  text-decoration: none;
+  transition: color .14s ease, border-color .14s ease;
+}
+.lateral a:hover { color: var(--acento); border-left-color: var(--acento); }
+.lateral a.activo { color: var(--acento); border-left-color: var(--acento); font-weight: 600; }
 
 /* ---------------------------------------------------------- cabecera */
 header {
@@ -123,6 +165,7 @@ body.portada h1 {
   -webkit-background-clip: text;
   background-clip: text;
 }
+h2 { scroll-margin-top: 5.5rem; }
 h2 {
   font-size: 1.32rem;
   line-height: 1.32;
@@ -261,7 +304,7 @@ ul.indice {
   margin: 0;
   display: grid;
   gap: 1.15rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr));
   align-items: stretch;
 }
 ul.indice li { margin: 0; display: flex; }
@@ -399,6 +442,7 @@ main { position: relative; }
 @media (max-width: 640px) {
   body { font-size: 16.5px; }
   .envoltura, body.portada .envoltura { padding: 0 16px; }
+  .columna { max-width: none; }
   ul.indice { gap: .85rem; }
   ul.indice a { padding: 1.2rem 1.25rem 1.3rem; }
   h1 { font-size: 1.72rem; }
